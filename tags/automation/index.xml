@@ -1,0 +1,491 @@
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>Garrard Kitchen – Automation</title><link>https://blog-dev.garrardkitchen.com/tags/automation/</link><description>Recent content in Automation on Garrard Kitchen</description><generator>Hugo -- gohugo.io</generator><language>en</language><lastBuildDate>Sun, 26 Jul 2026 00:00:00 +0000</lastBuildDate><atom:link href="https://blog-dev.garrardkitchen.com/tags/automation/index.xml" rel="self" type="application/rss+xml"/><item><title>Debugging Slack Socket Mode: Why a Connected Hermes Bot Still Doesn't Reply</title><link>https://blog-dev.garrardkitchen.com/ai/slack-socket-mode-hermes-troubleshooting/</link><pubDate>Sun, 26 Jul 2026 00:00:00 +0000</pubDate><guid>https://blog-dev.garrardkitchen.com/ai/slack-socket-mode-hermes-troubleshooting/</guid><description>
+&lt;p>A Slack bot can successfully post a message, report that Socket Mode is connected, and still ignore every message you send it.&lt;/p>
+&lt;p>That combination feels contradictory at first. It is not. A Slack integration has several independent layers: credentials, Socket Mode connectivity, event delivery, authorization, and the bot&amp;rsquo;s own response policy. A green light in one layer is not evidence that every other layer is healthy.&lt;/p>
+&lt;p>This post documents a practical investigation of a Hermes Agent Slack integration that could post into a channel but did not respond to messages in that same channel. The final cause was neither a broken token nor Socket Mode—it was a local policy setting that required every message to mention the bot.&lt;/p>
+&lt;div class="hx-overflow-x-auto hx-mt-6 hx-flex hx-flex-col hx-rounded-lg hx-border hx-py-4 hx-px-4 contrast-more:hx-border-current contrast-more:dark:hx-border-current hx-border-green-200 hx-bg-green-100 hx-text-green-900 dark:hx-border-green-200/30 dark:hx-bg-green-900/30 dark:hx-text-green-200">
+&lt;p class="hx-flex hx-items-center hx-font-medium">&lt;svg height=16px class="hx-inline-block hx-align-middle hx-mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">&lt;path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/>&lt;/svg>Tip&lt;/p>
+&lt;div class="hx-w-full hx-min-w-0 hx-leading-7">
+&lt;div class="hx-mt-6 hx-leading-7 first:hx-mt-0">&lt;p>Treat &lt;strong>outbound posting&lt;/strong>, &lt;strong>inbound Slack events&lt;/strong>, and &lt;strong>Hermes response policy&lt;/strong> as three separate things. Testing only one of them leaves a large blind spot.&lt;/p>&lt;/div>
+&lt;/div>
+&lt;/div>
+&lt;h2>What you will learn&lt;span class="hx-absolute -hx-mt-20" id="what-you-will-learn">&lt;/span>
+&lt;a href="#what-you-will-learn" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h2>&lt;p>By the end of this post, you will know how to:&lt;/p>
+&lt;ul>
+&lt;li>Configure Slack Socket Mode using the correct app-level and bot tokens.&lt;/li>
+&lt;li>Grant the bot the appropriate OAuth scopes without over-permissioning it.&lt;/li>
+&lt;li>Subscribe to the correct Slack bot events for channels, private channels, DMs, and group DMs.&lt;/li>
+&lt;li>Verify a Hermes gateway is connected to Slack without printing secrets.&lt;/li>
+&lt;li>Check Slack user allowlists and channel identifiers.&lt;/li>
+&lt;li>Diagnose why a healthy-looking bot ignores a message.&lt;/li>
+&lt;li>Choose whether Hermes should reply only to &lt;code>@mentions&lt;/code> or to normal messages in an approved channel.&lt;/li>
+&lt;/ul>
+&lt;h2>The benefit: a repeatable diagnostic path&lt;span class="hx-absolute -hx-mt-20" id="the-benefit-a-repeatable-diagnostic-path">&lt;/span>
+&lt;a href="#the-benefit-a-repeatable-diagnostic-path" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h2>&lt;p>The biggest benefit is not merely getting one bot working. It is being able to isolate the failing layer quickly the next time an integration is silent.&lt;/p>
+&lt;p>Instead of repeatedly changing scopes, replacing tokens, and restarting processes at random, you can verify each dependency in a deliberate order:&lt;/p>
+&lt;ol>
+&lt;li>Is Slack connected?&lt;/li>
+&lt;li>Is Slack delivering the event?&lt;/li>
+&lt;li>Is Hermes allowed to receive it?&lt;/li>
+&lt;li>Is Hermes configured to reply to it?&lt;/li>
+&lt;/ol>
+&lt;p>That approach reduces both downtime and the temptation to grant broad, unnecessary Slack permissions.&lt;/p>
+&lt;h2>The architecture: five layers must agree&lt;span class="hx-absolute -hx-mt-20" id="the-architecture-five-layers-must-agree">&lt;/span>
+&lt;a href="#the-architecture-five-layers-must-agree" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h2>&lt;pre class="mermaid hx-mt-6">
+flowchart LR
+A[&amp;#34;💬 A user sends a Slack message&amp;#34;]:::slack --&amp;gt; B[&amp;#34;🔑 Slack app credentials&amp;#34;]:::token
+B --&amp;gt; C[&amp;#34;🔌 Socket Mode connection&amp;#34;]:::socket
+C --&amp;gt; D[&amp;#34;📨 Event subscription delivery&amp;#34;]:::event
+D --&amp;gt; E[&amp;#34;🛡️ Hermes authorization and policy&amp;#34;]:::policy
+E --&amp;gt; F[&amp;#34;🤖 Hermes processes and replies&amp;#34;]:::success
+classDef slack fill:#4A154B,color:#FFFFFF,stroke:#ECB22E,stroke-width:2px;
+classDef token fill:#1264A3,color:#FFFFFF,stroke:#36C5F0,stroke-width:2px;
+classDef socket fill:#611F69,color:#FFFFFF,stroke:#E01E5A,stroke-width:2px;
+classDef event fill:#ECB22E,color:#1D1C1D,stroke:#4A154B,stroke-width:2px;
+classDef policy fill:#2EB67D,color:#FFFFFF,stroke:#1264A3,stroke-width:2px;
+classDef success fill:#007A5A,color:#FFFFFF,stroke:#2EB67D,stroke-width:3px;
+&lt;/pre>&lt;p>Each transition is a separate assertion. For example, Socket Mode can connect while Slack delivers no &lt;code>message.channels&lt;/code> events. Likewise, Slack can deliver an event while Hermes deliberately declines to respond because the sender is not allowlisted or because a mention is required.&lt;/p>
+&lt;div class="hx-overflow-x-auto hx-mt-6 hx-flex hx-flex-col hx-rounded-lg hx-border hx-py-4 hx-px-4 contrast-more:hx-border-current contrast-more:dark:hx-border-current hx-border-indigo-200 hx-bg-indigo-100 hx-text-indigo-900 dark:hx-border-indigo-200/30 dark:hx-bg-indigo-900/30 dark:hx-text-indigo-200">
+&lt;p class="hx-flex hx-items-center hx-font-medium">&lt;svg height=16px class="hx-inline-block hx-align-middle hx-mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">&lt;path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>&lt;/svg>Important&lt;/p>
+&lt;div class="hx-w-full hx-min-w-0 hx-leading-7">
+&lt;div class="hx-mt-6 hx-leading-7 first:hx-mt-0">&lt;p>A successful &lt;code>chat.postMessage&lt;/code> test proves only that the bot can send a message. It does &lt;strong>not&lt;/strong> prove that the bot can receive, authorize, or answer one.&lt;/p>&lt;/div>
+&lt;/div>
+&lt;/div>
+&lt;h2>Slack prerequisites: tokens, scopes, and events&lt;span class="hx-absolute -hx-mt-20" id="slack-prerequisites-tokens-scopes-and-events">&lt;/span>
+&lt;a href="#slack-prerequisites-tokens-scopes-and-events" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h2>&lt;p>The terms &lt;strong>token scope&lt;/strong> and &lt;strong>event subscription&lt;/strong> are easy to mix up, but they have different jobs:&lt;/p>
+&lt;ul>
+&lt;li>&lt;strong>Scopes&lt;/strong> grant the app permission to perform or access something.&lt;/li>
+&lt;li>&lt;strong>Event subscriptions&lt;/strong> tell Slack which incoming activity it should deliver to the app.&lt;/li>
+&lt;/ul>
+&lt;h3>1. App-level token for Socket Mode&lt;span class="hx-absolute -hx-mt-20" id="1-app-level-token-for-socket-mode">&lt;/span>
+&lt;a href="#1-app-level-token-for-socket-mode" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h3>&lt;p>Create an app-level token that begins with &lt;code>xapp-&lt;/code>. For Socket Mode, it needs this app-level scope:&lt;/p>
+&lt;div class="hextra-code-block hx-relative hx-mt-6 first:hx-mt-0 hx-group/code">
+&lt;div>&lt;div class="highlight">&lt;pre tabindex="0" class="chroma">&lt;code class="language-text" data-lang="text">&lt;span class="line">&lt;span class="cl">connections:write&lt;/span>&lt;/span>&lt;/code>&lt;/pre>&lt;/div>&lt;/div>&lt;div class="hextra-code-copy-btn-container hx-opacity-0 hx-transition group-hover/code:hx-opacity-100 hx-flex hx-gap-1 hx-absolute hx-m-[11px] hx-right-0 hx-top-0">
+&lt;button
+class="hextra-code-copy-btn hx-group/copybtn hx-transition-all active:hx-opacity-50 hx-bg-primary-700/5 hx-border hx-border-black/5 hx-text-gray-600 hover:hx-text-gray-900 hx-rounded-md hx-p-1.5 dark:hx-bg-primary-300/10 dark:hx-border-white/10 dark:hx-text-gray-400 dark:hover:hx-text-gray-50"
+title="Copy code"
+>
+&lt;div class="copy-icon group-[.copied]/copybtn:hx-hidden hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;div class="success-icon hx-hidden group-[.copied]/copybtn:hx-block hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;/button>
+&lt;/div>
+&lt;/div>
+&lt;p>Hermes uses this token to establish and maintain the Socket Mode WebSocket connection.&lt;/p>
+&lt;div class="hx-overflow-x-auto hx-mt-6 hx-flex hx-flex-col hx-rounded-lg hx-border hx-py-4 hx-px-4 contrast-more:hx-border-current contrast-more:dark:hx-border-current hx-border-amber-200 hx-bg-amber-100 hx-text-amber-900 dark:hx-border-amber-200/30 dark:hx-bg-amber-900/30 dark:hx-text-amber-200">
+&lt;p class="hx-flex hx-items-center hx-font-medium">&lt;svg height=16px class="hx-inline-block hx-align-middle hx-mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">&lt;path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>&lt;/svg>Warning&lt;/p>
+&lt;div class="hx-w-full hx-min-w-0 hx-leading-7">
+&lt;div class="hx-mt-6 hx-leading-7 first:hx-mt-0">&lt;p>An &lt;code>xapp-&lt;/code> token and an &lt;code>xoxb-&lt;/code> token are not interchangeable. Do not put a second bot token in &lt;code>SLACK_APP_TOKEN&lt;/code>.&lt;/p>&lt;/div>
+&lt;/div>
+&lt;/div>
+&lt;h3>2. Bot token scopes&lt;span class="hx-absolute -hx-mt-20" id="2-bot-token-scopes">&lt;/span>
+&lt;a href="#2-bot-token-scopes" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h3>&lt;p>The bot token begins with &lt;code>xoxb-&lt;/code>. Grant only the scopes required for the Slack surfaces Hermes should monitor.&lt;/p>
+&lt;table>
+&lt;thead>
+&lt;tr>
+&lt;th>Capability&lt;/th>
+&lt;th>Required Bot Token Scope&lt;/th>
+&lt;/tr>
+&lt;/thead>
+&lt;tbody>
+&lt;tr>
+&lt;td>Send a reply&lt;/td>
+&lt;td>&lt;code>chat:write&lt;/code>&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>Receive &lt;code>@bot&lt;/code> mentions&lt;/td>
+&lt;td>&lt;code>app_mentions:read&lt;/code>&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>Read messages in public channels&lt;/td>
+&lt;td>&lt;code>channels:history&lt;/code>&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>Read messages in private channels&lt;/td>
+&lt;td>&lt;code>groups:history&lt;/code>&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>Read direct messages&lt;/td>
+&lt;td>&lt;code>im:history&lt;/code>&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>Read group direct messages&lt;/td>
+&lt;td>&lt;code>mpim:history&lt;/code>&lt;/td>
+&lt;/tr>
+&lt;/tbody>
+&lt;/table>
+&lt;p>For a typical public-channel Hermes deployment that responds to ordinary messages, the minimum useful set is:&lt;/p>
+&lt;div class="hextra-code-block hx-relative hx-mt-6 first:hx-mt-0 hx-group/code">
+&lt;div>&lt;div class="highlight">&lt;pre tabindex="0" class="chroma">&lt;code class="language-text" data-lang="text">&lt;span class="line">&lt;span class="cl">chat:write
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">channels:history&lt;/span>&lt;/span>&lt;/code>&lt;/pre>&lt;/div>&lt;/div>&lt;div class="hextra-code-copy-btn-container hx-opacity-0 hx-transition group-hover/code:hx-opacity-100 hx-flex hx-gap-1 hx-absolute hx-m-[11px] hx-right-0 hx-top-0">
+&lt;button
+class="hextra-code-copy-btn hx-group/copybtn hx-transition-all active:hx-opacity-50 hx-bg-primary-700/5 hx-border hx-border-black/5 hx-text-gray-600 hover:hx-text-gray-900 hx-rounded-md hx-p-1.5 dark:hx-bg-primary-300/10 dark:hx-border-white/10 dark:hx-text-gray-400 dark:hover:hx-text-gray-50"
+title="Copy code"
+>
+&lt;div class="copy-icon group-[.copied]/copybtn:hx-hidden hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;div class="success-icon hx-hidden group-[.copied]/copybtn:hx-block hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;/button>
+&lt;/div>
+&lt;/div>
+&lt;p>If the bot should respond only when mentioned, also include:&lt;/p>
+&lt;div class="hextra-code-block hx-relative hx-mt-6 first:hx-mt-0 hx-group/code">
+&lt;div>&lt;div class="highlight">&lt;pre tabindex="0" class="chroma">&lt;code class="language-text" data-lang="text">&lt;span class="line">&lt;span class="cl">app_mentions:read&lt;/span>&lt;/span>&lt;/code>&lt;/pre>&lt;/div>&lt;/div>&lt;div class="hextra-code-copy-btn-container hx-opacity-0 hx-transition group-hover/code:hx-opacity-100 hx-flex hx-gap-1 hx-absolute hx-m-[11px] hx-right-0 hx-top-0">
+&lt;button
+class="hextra-code-copy-btn hx-group/copybtn hx-transition-all active:hx-opacity-50 hx-bg-primary-700/5 hx-border hx-border-black/5 hx-text-gray-600 hover:hx-text-gray-900 hx-rounded-md hx-p-1.5 dark:hx-bg-primary-300/10 dark:hx-border-white/10 dark:hx-text-gray-400 dark:hover:hx-text-gray-50"
+title="Copy code"
+>
+&lt;div class="copy-icon group-[.copied]/copybtn:hx-hidden hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;div class="success-icon hx-hidden group-[.copied]/copybtn:hx-block hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;/button>
+&lt;/div>
+&lt;/div>
+&lt;p>Add the private-channel and DM scopes only when you deliberately want those conversation types supported.&lt;/p>
+&lt;div class="hx-overflow-x-auto hx-mt-6 hx-flex hx-flex-col hx-rounded-lg hx-border hx-py-4 hx-px-4 contrast-more:hx-border-current contrast-more:dark:hx-border-current hx-border-red-200 hx-bg-red-100 hx-text-red-900 dark:hx-border-red-200/30 dark:hx-bg-red-900/30 dark:hx-text-red-200">
+&lt;p class="hx-flex hx-items-center hx-font-medium">&lt;svg height=16px class="hx-inline-block hx-align-middle hx-mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">&lt;path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>&lt;/svg>Caution&lt;/p>
+&lt;div class="hx-w-full hx-min-w-0 hx-leading-7">
+&lt;div class="hx-mt-6 hx-leading-7 first:hx-mt-0">&lt;p>Do not add every scope &amp;ldquo;just in case.&amp;rdquo; Least privilege makes a bot safer to operate, easier to review, and easier to explain to workspace administrators.&lt;/p>&lt;/div>
+&lt;/div>
+&lt;/div>
+&lt;h3>3. Bot events to subscribe to&lt;span class="hx-absolute -hx-mt-20" id="3-bot-events-to-subscribe-to">&lt;/span>
+&lt;a href="#3-bot-events-to-subscribe-to" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h3>&lt;p>In &lt;strong>Event Subscriptions → Subscribe to bot events&lt;/strong>, add the events for the places where Hermes should listen:&lt;/p>
+&lt;table>
+&lt;thead>
+&lt;tr>
+&lt;th>Slack surface&lt;/th>
+&lt;th>Subscribe to this bot event&lt;/th>
+&lt;th>Corresponding scope&lt;/th>
+&lt;/tr>
+&lt;/thead>
+&lt;tbody>
+&lt;tr>
+&lt;td>A bot mention in a channel&lt;/td>
+&lt;td>&lt;code>app_mention&lt;/code>&lt;/td>
+&lt;td>&lt;code>app_mentions:read&lt;/code>&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>Public channels&lt;/td>
+&lt;td>&lt;code>message.channels&lt;/code>&lt;/td>
+&lt;td>&lt;code>channels:history&lt;/code>&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>Private channels&lt;/td>
+&lt;td>&lt;code>message.groups&lt;/code>&lt;/td>
+&lt;td>&lt;code>groups:history&lt;/code>&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>Direct messages&lt;/td>
+&lt;td>&lt;code>message.im&lt;/code>&lt;/td>
+&lt;td>&lt;code>im:history&lt;/code>&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>Group direct messages&lt;/td>
+&lt;td>&lt;code>message.mpim&lt;/code>&lt;/td>
+&lt;td>&lt;code>mpim:history&lt;/code>&lt;/td>
+&lt;/tr>
+&lt;/tbody>
+&lt;/table>
+&lt;p>Slack&amp;rsquo;s UI can show friendlier labels, but the official event identifiers are shown above. The &lt;code>message.*&lt;/code> values are &lt;strong>events&lt;/strong>, not OAuth scopes, so they will not appear in the Bot Token Scopes list.&lt;/p>
+&lt;p>After adding or changing bot scopes, &lt;strong>reinstall the app into the workspace&lt;/strong> so Slack issues a token with the updated grants.&lt;/p>
+&lt;div class="hx-overflow-x-auto hx-mt-6 hx-flex hx-flex-col hx-rounded-lg hx-border hx-py-4 hx-px-4 contrast-more:hx-border-current contrast-more:dark:hx-border-current hx-border-amber-200 hx-bg-amber-100 hx-text-amber-900 dark:hx-border-amber-200/30 dark:hx-bg-amber-900/30 dark:hx-text-amber-200">
+&lt;p class="hx-flex hx-items-center hx-font-medium">&lt;svg height=16px class="hx-inline-block hx-align-middle hx-mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">&lt;path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>&lt;/svg>Warning&lt;/p>
+&lt;div class="hx-w-full hx-min-w-0 hx-leading-7">
+&lt;div class="hx-mt-6 hx-leading-7 first:hx-mt-0">&lt;p>Adding a scope without reinstalling the Slack app leaves the existing bot token unchanged. The configuration may look correct while the running integration remains under-permissioned.&lt;/p>&lt;/div>
+&lt;/div>
+&lt;/div>
+&lt;h3>4. Channel membership still matters&lt;span class="hx-absolute -hx-mt-20" id="4-channel-membership-still-matters">&lt;/span>
+&lt;a href="#4-channel-membership-still-matters" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h3>&lt;p>Even with a valid token, event subscription, and &lt;code>channels:history&lt;/code>, the bot must be invited to the channel it is meant to monitor.&lt;/p>
+&lt;p>For a public-channel bot, invite it explicitly:&lt;/p>
+&lt;div class="hextra-code-block hx-relative hx-mt-6 first:hx-mt-0 hx-group/code">
+&lt;div>&lt;div class="highlight">&lt;pre tabindex="0" class="chroma">&lt;code class="language-text" data-lang="text">&lt;span class="line">&lt;span class="cl">/invite @hermesagentwin&lt;/span>&lt;/span>&lt;/code>&lt;/pre>&lt;/div>&lt;/div>&lt;div class="hextra-code-copy-btn-container hx-opacity-0 hx-transition group-hover/code:hx-opacity-100 hx-flex hx-gap-1 hx-absolute hx-m-[11px] hx-right-0 hx-top-0">
+&lt;button
+class="hextra-code-copy-btn hx-group/copybtn hx-transition-all active:hx-opacity-50 hx-bg-primary-700/5 hx-border hx-border-black/5 hx-text-gray-600 hover:hx-text-gray-900 hx-rounded-md hx-p-1.5 dark:hx-bg-primary-300/10 dark:hx-border-white/10 dark:hx-text-gray-400 dark:hover:hx-text-gray-50"
+title="Copy code"
+>
+&lt;div class="copy-icon group-[.copied]/copybtn:hx-hidden hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;div class="success-icon hx-hidden group-[.copied]/copybtn:hx-block hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;/button>
+&lt;/div>
+&lt;/div>
+&lt;p>Replace the name with your bot&amp;rsquo;s Slack handle.&lt;/p>
+&lt;h2>Hermes configuration: credentials, routing, and policy&lt;span class="hx-absolute -hx-mt-20" id="hermes-configuration-credentials-routing-and-policy">&lt;/span>
+&lt;a href="#hermes-configuration-credentials-routing-and-policy" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h2>&lt;p>In this case, the active Hermes profile was &lt;code>blogger&lt;/code>, so the Slack configuration belonged in that profile&amp;rsquo;s environment file—not in another profile or only in the global Hermes directory.&lt;/p>
+&lt;p>A typical profile-specific configuration includes:&lt;/p>
+&lt;div class="hextra-code-block hx-relative hx-mt-6 first:hx-mt-0 hx-group/code">
+&lt;div>&lt;pre>&lt;code>SLACK_BOT_TOKEN=xoxb-...
+SLACK_APP_TOKEN=xapp-...
+SLACK_ALLOWED_USERS=U0123456789
+SLACK_HOME_CHANNEL=C0123456789
+SLACK_HOME_CHANNEL_NAME=hermes-channel
+SLACK_ALLOW_ALL_USERS=false&lt;/code>&lt;/pre>&lt;/div>&lt;div class="hextra-code-copy-btn-container hx-opacity-0 hx-transition group-hover/code:hx-opacity-100 hx-flex hx-gap-1 hx-absolute hx-m-[11px] hx-right-0 hx-top-0">
+&lt;button
+class="hextra-code-copy-btn hx-group/copybtn hx-transition-all active:hx-opacity-50 hx-bg-primary-700/5 hx-border hx-border-black/5 hx-text-gray-600 hover:hx-text-gray-900 hx-rounded-md hx-p-1.5 dark:hx-bg-primary-300/10 dark:hx-border-white/10 dark:hx-text-gray-400 dark:hover:hx-text-gray-50"
+title="Copy code"
+>
+&lt;div class="copy-icon group-[.copied]/copybtn:hx-hidden hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;div class="success-icon hx-hidden group-[.copied]/copybtn:hx-block hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;/button>
+&lt;/div>
+&lt;/div>
+&lt;p>A few details matter:&lt;/p>
+&lt;ul>
+&lt;li>&lt;code>SLACK_ALLOWED_USERS&lt;/code> contains &lt;strong>Slack Member IDs&lt;/strong>, not display names.&lt;/li>
+&lt;li>&lt;code>SLACK_HOME_CHANNEL&lt;/code> should contain the channel &lt;strong>ID&lt;/strong>, not &lt;code>#channel-name&lt;/code>.&lt;/li>
+&lt;li>&lt;code>SLACK_HOME_CHANNEL_NAME&lt;/code> is human-readable and should not include the leading &lt;code>#&lt;/code>.&lt;/li>
+&lt;li>Keeping &lt;code>SLACK_ALLOW_ALL_USERS=false&lt;/code> makes the allowlist meaningful.&lt;/li>
+&lt;/ul>
+&lt;div class="hx-overflow-x-auto hx-mt-6 hx-flex hx-flex-col hx-rounded-lg hx-border hx-py-4 hx-px-4 contrast-more:hx-border-current contrast-more:dark:hx-border-current hx-border-green-200 hx-bg-green-100 hx-text-green-900 dark:hx-border-green-200/30 dark:hx-bg-green-900/30 dark:hx-text-green-200">
+&lt;p class="hx-flex hx-items-center hx-font-medium">&lt;svg height=16px class="hx-inline-block hx-align-middle hx-mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">&lt;path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/>&lt;/svg>Tip&lt;/p>
+&lt;div class="hx-w-full hx-min-w-0 hx-leading-7">
+&lt;div class="hx-mt-6 hx-leading-7 first:hx-mt-0">&lt;p>Use the channel ID and Slack Member IDs for policy checks. Names can change; IDs are stable identifiers.&lt;/p>&lt;/div>
+&lt;/div>
+&lt;/div>
+&lt;h2>Verify the connection without leaking secrets&lt;span class="hx-absolute -hx-mt-20" id="verify-the-connection-without-leaking-secrets">&lt;/span>
+&lt;a href="#verify-the-connection-without-leaking-secrets" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h2>&lt;p>Start by checking the active profile and gateway process:&lt;/p>
+&lt;div class="hextra-code-block hx-relative hx-mt-6 first:hx-mt-0 hx-group/code">
+&lt;div>&lt;div class="highlight">&lt;pre tabindex="0" class="chroma">&lt;code class="language-bash" data-lang="bash">&lt;span class="line">&lt;span class="cl">hermes profile list
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">hermes --profile blogger gateway status&lt;/span>&lt;/span>&lt;/code>&lt;/pre>&lt;/div>&lt;/div>&lt;div class="hextra-code-copy-btn-container hx-opacity-0 hx-transition group-hover/code:hx-opacity-100 hx-flex hx-gap-1 hx-absolute hx-m-[11px] hx-right-0 hx-top-0">
+&lt;button
+class="hextra-code-copy-btn hx-group/copybtn hx-transition-all active:hx-opacity-50 hx-bg-primary-700/5 hx-border hx-border-black/5 hx-text-gray-600 hover:hx-text-gray-900 hx-rounded-md hx-p-1.5 dark:hx-bg-primary-300/10 dark:hx-border-white/10 dark:hx-text-gray-400 dark:hover:hx-text-gray-50"
+title="Copy code"
+>
+&lt;div class="copy-icon group-[.copied]/copybtn:hx-hidden hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;div class="success-icon hx-hidden group-[.copied]/copybtn:hx-block hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;/button>
+&lt;/div>
+&lt;/div>
+&lt;p>Then inspect the profile&amp;rsquo;s gateway log for evidence of a working connection:&lt;/p>
+&lt;div class="hextra-code-block hx-relative hx-mt-6 first:hx-mt-0 hx-group/code">
+&lt;div>&lt;div class="highlight">&lt;pre tabindex="0" class="chroma">&lt;code class="language-bash" data-lang="bash">&lt;span class="line">&lt;span class="cl">grep -iE &lt;span class="s1">&amp;#39;slack|socket mode|authenticated|error|failed&amp;#39;&lt;/span> &lt;span class="se">\
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="se">&lt;/span> &lt;span class="s2">&amp;#34;&lt;/span>&lt;span class="nv">$HOME&lt;/span>&lt;span class="s2">/AppData/Local/hermes/profiles/blogger/logs/gateway.log&amp;#34;&lt;/span> &lt;span class="p">|&lt;/span> tail -80&lt;/span>&lt;/span>&lt;/code>&lt;/pre>&lt;/div>&lt;/div>&lt;div class="hextra-code-copy-btn-container hx-opacity-0 hx-transition group-hover/code:hx-opacity-100 hx-flex hx-gap-1 hx-absolute hx-m-[11px] hx-right-0 hx-top-0">
+&lt;button
+class="hextra-code-copy-btn hx-group/copybtn hx-transition-all active:hx-opacity-50 hx-bg-primary-700/5 hx-border hx-border-black/5 hx-text-gray-600 hover:hx-text-gray-900 hx-rounded-md hx-p-1.5 dark:hx-bg-primary-300/10 dark:hx-border-white/10 dark:hx-text-gray-400 dark:hover:hx-text-gray-50"
+title="Copy code"
+>
+&lt;div class="copy-icon group-[.copied]/copybtn:hx-hidden hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;div class="success-icon hx-hidden group-[.copied]/copybtn:hx-block hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;/button>
+&lt;/div>
+&lt;/div>
+&lt;p>Healthy output should contain messages equivalent to:&lt;/p>
+&lt;div class="hextra-code-block hx-relative hx-mt-6 first:hx-mt-0 hx-group/code">
+&lt;div>&lt;div class="highlight">&lt;pre tabindex="0" class="chroma">&lt;code class="language-text" data-lang="text">&lt;span class="line">&lt;span class="cl">[Slack] Authenticated as @your-bot in workspace your-workspace
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">[Slack] Socket Mode connected (1 workspace(s))
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">✓ slack connected&lt;/span>&lt;/span>&lt;/code>&lt;/pre>&lt;/div>&lt;/div>&lt;div class="hextra-code-copy-btn-container hx-opacity-0 hx-transition group-hover/code:hx-opacity-100 hx-flex hx-gap-1 hx-absolute hx-m-[11px] hx-right-0 hx-top-0">
+&lt;button
+class="hextra-code-copy-btn hx-group/copybtn hx-transition-all active:hx-opacity-50 hx-bg-primary-700/5 hx-border hx-border-black/5 hx-text-gray-600 hover:hx-text-gray-900 hx-rounded-md hx-p-1.5 dark:hx-bg-primary-300/10 dark:hx-border-white/10 dark:hx-text-gray-400 dark:hover:hx-text-gray-50"
+title="Copy code"
+>
+&lt;div class="copy-icon group-[.copied]/copybtn:hx-hidden hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;div class="success-icon hx-hidden group-[.copied]/copybtn:hx-block hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;/button>
+&lt;/div>
+&lt;/div>
+&lt;p>You can also validate the bot token without displaying it:&lt;/p>
+&lt;div class="hextra-code-block hx-relative hx-mt-6 first:hx-mt-0 hx-group/code">
+&lt;div>&lt;div class="highlight">&lt;pre tabindex="0" class="chroma">&lt;code class="language-bash" data-lang="bash">&lt;span class="line">&lt;span class="cl">curl -sS &lt;span class="se">\
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="se">&lt;/span> -H &lt;span class="s2">&amp;#34;Authorization: Bearer &lt;/span>&lt;span class="nv">$SLACK_BOT_TOKEN&lt;/span>&lt;span class="s2">&amp;#34;&lt;/span> &lt;span class="se">\
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="se">&lt;/span> https://slack.com/api/auth.test&lt;/span>&lt;/span>&lt;/code>&lt;/pre>&lt;/div>&lt;/div>&lt;div class="hextra-code-copy-btn-container hx-opacity-0 hx-transition group-hover/code:hx-opacity-100 hx-flex hx-gap-1 hx-absolute hx-m-[11px] hx-right-0 hx-top-0">
+&lt;button
+class="hextra-code-copy-btn hx-group/copybtn hx-transition-all active:hx-opacity-50 hx-bg-primary-700/5 hx-border hx-border-black/5 hx-text-gray-600 hover:hx-text-gray-900 hx-rounded-md hx-p-1.5 dark:hx-bg-primary-300/10 dark:hx-border-white/10 dark:hx-text-gray-400 dark:hover:hx-text-gray-50"
+title="Copy code"
+>
+&lt;div class="copy-icon group-[.copied]/copybtn:hx-hidden hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;div class="success-icon hx-hidden group-[.copied]/copybtn:hx-block hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;/button>
+&lt;/div>
+&lt;/div>
+&lt;p>A successful response includes &lt;code>&amp;quot;ok&amp;quot;: true&lt;/code> and the expected workspace and bot user.&lt;/p>
+&lt;p>To confirm the bot can read the target channel history:&lt;/p>
+&lt;div class="hextra-code-block hx-relative hx-mt-6 first:hx-mt-0 hx-group/code">
+&lt;div>&lt;div class="highlight">&lt;pre tabindex="0" class="chroma">&lt;code class="language-bash" data-lang="bash">&lt;span class="line">&lt;span class="cl">curl -sS -G &lt;span class="se">\
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="se">&lt;/span> -H &lt;span class="s2">&amp;#34;Authorization: Bearer &lt;/span>&lt;span class="nv">$SLACK_BOT_TOKEN&lt;/span>&lt;span class="s2">&amp;#34;&lt;/span> &lt;span class="se">\
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="se">&lt;/span> --data-urlencode &lt;span class="s2">&amp;#34;channel=&lt;/span>&lt;span class="nv">$SLACK_HOME_CHANNEL&lt;/span>&lt;span class="s2">&amp;#34;&lt;/span> &lt;span class="se">\
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="se">&lt;/span> --data-urlencode &lt;span class="s2">&amp;#34;limit=10&amp;#34;&lt;/span> &lt;span class="se">\
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="se">&lt;/span> https://slack.com/api/conversations.history&lt;/span>&lt;/span>&lt;/code>&lt;/pre>&lt;/div>&lt;/div>&lt;div class="hextra-code-copy-btn-container hx-opacity-0 hx-transition group-hover/code:hx-opacity-100 hx-flex hx-gap-1 hx-absolute hx-m-[11px] hx-right-0 hx-top-0">
+&lt;button
+class="hextra-code-copy-btn hx-group/copybtn hx-transition-all active:hx-opacity-50 hx-bg-primary-700/5 hx-border hx-border-black/5 hx-text-gray-600 hover:hx-text-gray-900 hx-rounded-md hx-p-1.5 dark:hx-bg-primary-300/10 dark:hx-border-white/10 dark:hx-text-gray-400 dark:hover:hx-text-gray-50"
+title="Copy code"
+>
+&lt;div class="copy-icon group-[.copied]/copybtn:hx-hidden hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;div class="success-icon hx-hidden group-[.copied]/copybtn:hx-block hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;/button>
+&lt;/div>
+&lt;/div>
+&lt;p>This separates an inbound-event problem from a channel-access problem. If the recent user message appears in history but Hermes never replies, inspect Hermes authorization and response policy next.&lt;/p>
+&lt;div class="hx-overflow-x-auto hx-mt-6 hx-flex hx-flex-col hx-rounded-lg hx-border hx-py-4 hx-px-4 contrast-more:hx-border-current contrast-more:dark:hx-border-current hx-border-red-200 hx-bg-red-100 hx-text-red-900 dark:hx-border-red-200/30 dark:hx-bg-red-900/30 dark:hx-text-red-200">
+&lt;p class="hx-flex hx-items-center hx-font-medium">&lt;svg height=16px class="hx-inline-block hx-align-middle hx-mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">&lt;path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>&lt;/svg>Caution&lt;/p>
+&lt;div class="hx-w-full hx-min-w-0 hx-leading-7">
+&lt;div class="hx-mt-6 hx-leading-7 first:hx-mt-0">&lt;p>Never paste a raw Slack token into a chat, a blog post, source control, or diagnostic output. Commands should consume tokens from environment variables and display only API success or failure information.&lt;/p>&lt;/div>
+&lt;/div>
+&lt;/div>
+&lt;h2>The investigation: what was working&lt;span class="hx-absolute -hx-mt-20" id="the-investigation-what-was-working">&lt;/span>
+&lt;a href="#the-investigation-what-was-working" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h2>&lt;p>The evidence showed that the integration was not fundamentally disconnected:&lt;/p>
+&lt;ul>
+&lt;li>The &lt;code>blogger&lt;/code> gateway process was running.&lt;/li>
+&lt;li>Slack authenticated the bot successfully.&lt;/li>
+&lt;li>Socket Mode connected successfully.&lt;/li>
+&lt;li>The bot could read the configured channel&amp;rsquo;s history.&lt;/li>
+&lt;li>The sender&amp;rsquo;s Slack Member ID matched &lt;code>SLACK_ALLOWED_USERS&lt;/code>.&lt;/li>
+&lt;li>Recent user messages were visible in the target Slack channel.&lt;/li>
+&lt;li>Hermes had posted outbound test and gateway-status messages before.&lt;/li>
+&lt;/ul>
+&lt;p>At this point, changing tokens or granting additional scopes would have been guesswork. The remaining question was simpler: &lt;strong>was Hermes configured to answer ordinary messages at all?&lt;/strong>&lt;/p>
+&lt;h2>The hidden blocker: &lt;code>require_mention&lt;/code>&lt;span class="hx-absolute -hx-mt-20" id="the-hidden-blocker-require_mention">&lt;/span>
+&lt;a href="#the-hidden-blocker-require_mention" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h2>&lt;p>The active profile contained this Slack policy:&lt;/p>
+&lt;div class="hextra-code-block hx-relative hx-mt-6 first:hx-mt-0 hx-group/code">
+&lt;div>&lt;div class="highlight">&lt;pre tabindex="0" class="chroma">&lt;code class="language-yaml" data-lang="yaml">&lt;span class="line">&lt;span class="cl">&lt;span class="nt">slack&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nt">require_mention&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="kc">true&lt;/span>&lt;/span>&lt;/span>&lt;/code>&lt;/pre>&lt;/div>&lt;/div>&lt;div class="hextra-code-copy-btn-container hx-opacity-0 hx-transition group-hover/code:hx-opacity-100 hx-flex hx-gap-1 hx-absolute hx-m-[11px] hx-right-0 hx-top-0">
+&lt;button
+class="hextra-code-copy-btn hx-group/copybtn hx-transition-all active:hx-opacity-50 hx-bg-primary-700/5 hx-border hx-border-black/5 hx-text-gray-600 hover:hx-text-gray-900 hx-rounded-md hx-p-1.5 dark:hx-bg-primary-300/10 dark:hx-border-white/10 dark:hx-text-gray-400 dark:hover:hx-text-gray-50"
+title="Copy code"
+>
+&lt;div class="copy-icon group-[.copied]/copybtn:hx-hidden hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;div class="success-icon hx-hidden group-[.copied]/copybtn:hx-block hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;/button>
+&lt;/div>
+&lt;/div>
+&lt;p>That setting makes sense in busy shared channels. It prevents a bot from responding to every passing conversation. But it also means a test message such as:&lt;/p>
+&lt;div class="hextra-code-block hx-relative hx-mt-6 first:hx-mt-0 hx-group/code">
+&lt;div>&lt;div class="highlight">&lt;pre tabindex="0" class="chroma">&lt;code class="language-text" data-lang="text">&lt;span class="line">&lt;span class="cl">Hi&lt;/span>&lt;/span>&lt;/code>&lt;/pre>&lt;/div>&lt;/div>&lt;div class="hextra-code-copy-btn-container hx-opacity-0 hx-transition group-hover/code:hx-opacity-100 hx-flex hx-gap-1 hx-absolute hx-m-[11px] hx-right-0 hx-top-0">
+&lt;button
+class="hextra-code-copy-btn hx-group/copybtn hx-transition-all active:hx-opacity-50 hx-bg-primary-700/5 hx-border hx-border-black/5 hx-text-gray-600 hover:hx-text-gray-900 hx-rounded-md hx-p-1.5 dark:hx-bg-primary-300/10 dark:hx-border-white/10 dark:hx-text-gray-400 dark:hover:hx-text-gray-50"
+title="Copy code"
+>
+&lt;div class="copy-icon group-[.copied]/copybtn:hx-hidden hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;div class="success-icon hx-hidden group-[.copied]/copybtn:hx-block hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;/button>
+&lt;/div>
+&lt;/div>
+&lt;p>is expected to receive no response.&lt;/p>
+&lt;p>The user must instead send a message that explicitly mentions the bot:&lt;/p>
+&lt;div class="hextra-code-block hx-relative hx-mt-6 first:hx-mt-0 hx-group/code">
+&lt;div>&lt;div class="highlight">&lt;pre tabindex="0" class="chroma">&lt;code class="language-text" data-lang="text">&lt;span class="line">&lt;span class="cl">@hermesagentwin Hi&lt;/span>&lt;/span>&lt;/code>&lt;/pre>&lt;/div>&lt;/div>&lt;div class="hextra-code-copy-btn-container hx-opacity-0 hx-transition group-hover/code:hx-opacity-100 hx-flex hx-gap-1 hx-absolute hx-m-[11px] hx-right-0 hx-top-0">
+&lt;button
+class="hextra-code-copy-btn hx-group/copybtn hx-transition-all active:hx-opacity-50 hx-bg-primary-700/5 hx-border hx-border-black/5 hx-text-gray-600 hover:hx-text-gray-900 hx-rounded-md hx-p-1.5 dark:hx-bg-primary-300/10 dark:hx-border-white/10 dark:hx-text-gray-400 dark:hover:hx-text-gray-50"
+title="Copy code"
+>
+&lt;div class="copy-icon group-[.copied]/copybtn:hx-hidden hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;div class="success-icon hx-hidden group-[.copied]/copybtn:hx-block hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;/button>
+&lt;/div>
+&lt;/div>
+&lt;p>Or, if the channel is intentionally dedicated to Hermes, change the policy:&lt;/p>
+&lt;div class="hextra-code-block hx-relative hx-mt-6 first:hx-mt-0 hx-group/code">
+&lt;div>&lt;div class="highlight">&lt;pre tabindex="0" class="chroma">&lt;code class="language-yaml" data-lang="yaml">&lt;span class="line">&lt;span class="cl">&lt;span class="nt">slack&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nt">require_mention&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="kc">false&lt;/span>&lt;/span>&lt;/span>&lt;/code>&lt;/pre>&lt;/div>&lt;/div>&lt;div class="hextra-code-copy-btn-container hx-opacity-0 hx-transition group-hover/code:hx-opacity-100 hx-flex hx-gap-1 hx-absolute hx-m-[11px] hx-right-0 hx-top-0">
+&lt;button
+class="hextra-code-copy-btn hx-group/copybtn hx-transition-all active:hx-opacity-50 hx-bg-primary-700/5 hx-border hx-border-black/5 hx-text-gray-600 hover:hx-text-gray-900 hx-rounded-md hx-p-1.5 dark:hx-bg-primary-300/10 dark:hx-border-white/10 dark:hx-text-gray-400 dark:hover:hx-text-gray-50"
+title="Copy code"
+>
+&lt;div class="copy-icon group-[.copied]/copybtn:hx-hidden hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;div class="success-icon hx-hidden group-[.copied]/copybtn:hx-block hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;/button>
+&lt;/div>
+&lt;/div>
+&lt;div class="hx-overflow-x-auto hx-mt-6 hx-flex hx-flex-col hx-rounded-lg hx-border hx-py-4 hx-px-4 contrast-more:hx-border-current contrast-more:dark:hx-border-current hx-border-indigo-200 hx-bg-indigo-100 hx-text-indigo-900 dark:hx-border-indigo-200/30 dark:hx-bg-indigo-900/30 dark:hx-text-indigo-200">
+&lt;p class="hx-flex hx-items-center hx-font-medium">&lt;svg height=16px class="hx-inline-block hx-align-middle hx-mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">&lt;path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>&lt;/svg>Important&lt;/p>
+&lt;div class="hx-w-full hx-min-w-0 hx-leading-7">
+&lt;div class="hx-mt-6 hx-leading-7 first:hx-mt-0">&lt;p>The bot was not broken. It was obeying its configured conversation policy. This is why a full diagnostic must include local agent settings—not only Slack&amp;rsquo;s app settings.&lt;/p>&lt;/div>
+&lt;/div>
+&lt;/div>
+&lt;h2>Apply the fix and restart cleanly&lt;span class="hx-absolute -hx-mt-20" id="apply-the-fix-and-restart-cleanly">&lt;/span>
+&lt;a href="#apply-the-fix-and-restart-cleanly" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h2>&lt;p>For an approved dedicated channel, update the active profile configuration:&lt;/p>
+&lt;div class="hextra-code-block hx-relative hx-mt-6 first:hx-mt-0 hx-group/code">
+&lt;div>&lt;div class="highlight">&lt;pre tabindex="0" class="chroma">&lt;code class="language-bash" data-lang="bash">&lt;span class="line">&lt;span class="cl">hermes --profile blogger config &lt;span class="nb">set&lt;/span> slack.require_mention false&lt;/span>&lt;/span>&lt;/code>&lt;/pre>&lt;/div>&lt;/div>&lt;div class="hextra-code-copy-btn-container hx-opacity-0 hx-transition group-hover/code:hx-opacity-100 hx-flex hx-gap-1 hx-absolute hx-m-[11px] hx-right-0 hx-top-0">
+&lt;button
+class="hextra-code-copy-btn hx-group/copybtn hx-transition-all active:hx-opacity-50 hx-bg-primary-700/5 hx-border hx-border-black/5 hx-text-gray-600 hover:hx-text-gray-900 hx-rounded-md hx-p-1.5 dark:hx-bg-primary-300/10 dark:hx-border-white/10 dark:hx-text-gray-400 dark:hover:hx-text-gray-50"
+title="Copy code"
+>
+&lt;div class="copy-icon group-[.copied]/copybtn:hx-hidden hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;div class="success-icon hx-hidden group-[.copied]/copybtn:hx-block hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;/button>
+&lt;/div>
+&lt;/div>
+&lt;p>Configuration is read when the gateway starts, so restart the gateway afterward. From a shell that is &lt;strong>outside&lt;/strong> the currently running gateway process:&lt;/p>
+&lt;div class="hextra-code-block hx-relative hx-mt-6 first:hx-mt-0 hx-group/code">
+&lt;div>&lt;div class="highlight">&lt;pre tabindex="0" class="chroma">&lt;code class="language-bash" data-lang="bash">&lt;span class="line">&lt;span class="cl">hermes --profile blogger gateway restart&lt;/span>&lt;/span>&lt;/code>&lt;/pre>&lt;/div>&lt;/div>&lt;div class="hextra-code-copy-btn-container hx-opacity-0 hx-transition group-hover/code:hx-opacity-100 hx-flex hx-gap-1 hx-absolute hx-m-[11px] hx-right-0 hx-top-0">
+&lt;button
+class="hextra-code-copy-btn hx-group/copybtn hx-transition-all active:hx-opacity-50 hx-bg-primary-700/5 hx-border hx-border-black/5 hx-text-gray-600 hover:hx-text-gray-900 hx-rounded-md hx-p-1.5 dark:hx-bg-primary-300/10 dark:hx-border-white/10 dark:hx-text-gray-400 dark:hover:hx-text-gray-50"
+title="Copy code"
+>
+&lt;div class="copy-icon group-[.copied]/copybtn:hx-hidden hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;div class="success-icon hx-hidden group-[.copied]/copybtn:hx-block hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;/button>
+&lt;/div>
+&lt;/div>
+&lt;p>On Windows, if Hermes correctly refuses an in-process restart to avoid killing its own active session, stop the recorded gateway PID externally and trigger the scheduled gateway task for the relevant profile:&lt;/p>
+&lt;div class="hextra-code-block hx-relative hx-mt-6 first:hx-mt-0 hx-group/code">
+&lt;div>&lt;div class="highlight">&lt;pre tabindex="0" class="chroma">&lt;code class="language-bash" data-lang="bash">&lt;span class="line">&lt;span class="cl">cmd.exe /c &lt;span class="s2">&amp;#34;taskkill /PID &amp;lt;GATEWAY_PID&amp;gt; /F&amp;#34;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">cmd.exe /c &lt;span class="s2">&amp;#34;schtasks /Run /TN Hermes_Gateway_blogger&amp;#34;&lt;/span>&lt;/span>&lt;/span>&lt;/code>&lt;/pre>&lt;/div>&lt;/div>&lt;div class="hextra-code-copy-btn-container hx-opacity-0 hx-transition group-hover/code:hx-opacity-100 hx-flex hx-gap-1 hx-absolute hx-m-[11px] hx-right-0 hx-top-0">
+&lt;button
+class="hextra-code-copy-btn hx-group/copybtn hx-transition-all active:hx-opacity-50 hx-bg-primary-700/5 hx-border hx-border-black/5 hx-text-gray-600 hover:hx-text-gray-900 hx-rounded-md hx-p-1.5 dark:hx-bg-primary-300/10 dark:hx-border-white/10 dark:hx-text-gray-400 dark:hover:hx-text-gray-50"
+title="Copy code"
+>
+&lt;div class="copy-icon group-[.copied]/copybtn:hx-hidden hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;div class="success-icon hx-hidden group-[.copied]/copybtn:hx-block hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;/button>
+&lt;/div>
+&lt;/div>
+&lt;p>Then verify the new process and Socket Mode connection:&lt;/p>
+&lt;div class="hextra-code-block hx-relative hx-mt-6 first:hx-mt-0 hx-group/code">
+&lt;div>&lt;div class="highlight">&lt;pre tabindex="0" class="chroma">&lt;code class="language-bash" data-lang="bash">&lt;span class="line">&lt;span class="cl">hermes --profile blogger gateway status&lt;/span>&lt;/span>&lt;/code>&lt;/pre>&lt;/div>&lt;/div>&lt;div class="hextra-code-copy-btn-container hx-opacity-0 hx-transition group-hover/code:hx-opacity-100 hx-flex hx-gap-1 hx-absolute hx-m-[11px] hx-right-0 hx-top-0">
+&lt;button
+class="hextra-code-copy-btn hx-group/copybtn hx-transition-all active:hx-opacity-50 hx-bg-primary-700/5 hx-border hx-border-black/5 hx-text-gray-600 hover:hx-text-gray-900 hx-rounded-md hx-p-1.5 dark:hx-bg-primary-300/10 dark:hx-border-white/10 dark:hx-text-gray-400 dark:hover:hx-text-gray-50"
+title="Copy code"
+>
+&lt;div class="copy-icon group-[.copied]/copybtn:hx-hidden hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;div class="success-icon hx-hidden group-[.copied]/copybtn:hx-block hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;/button>
+&lt;/div>
+&lt;/div>
+&lt;p>Finally, send a &lt;strong>fresh&lt;/strong> non-mention message in the configured channel:&lt;/p>
+&lt;div class="hextra-code-block hx-relative hx-mt-6 first:hx-mt-0 hx-group/code">
+&lt;div>&lt;div class="highlight">&lt;pre tabindex="0" class="chroma">&lt;code class="language-text" data-lang="text">&lt;span class="line">&lt;span class="cl">Hi Hermes, are you receiving this?&lt;/span>&lt;/span>&lt;/code>&lt;/pre>&lt;/div>&lt;/div>&lt;div class="hextra-code-copy-btn-container hx-opacity-0 hx-transition group-hover/code:hx-opacity-100 hx-flex hx-gap-1 hx-absolute hx-m-[11px] hx-right-0 hx-top-0">
+&lt;button
+class="hextra-code-copy-btn hx-group/copybtn hx-transition-all active:hx-opacity-50 hx-bg-primary-700/5 hx-border hx-border-black/5 hx-text-gray-600 hover:hx-text-gray-900 hx-rounded-md hx-p-1.5 dark:hx-bg-primary-300/10 dark:hx-border-white/10 dark:hx-text-gray-400 dark:hover:hx-text-gray-50"
+title="Copy code"
+>
+&lt;div class="copy-icon group-[.copied]/copybtn:hx-hidden hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;div class="success-icon hx-hidden group-[.copied]/copybtn:hx-block hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;/button>
+&lt;/div>
+&lt;/div>
+&lt;h2>A reusable decision tree&lt;span class="hx-absolute -hx-mt-20" id="a-reusable-decision-tree">&lt;/span>
+&lt;a href="#a-reusable-decision-tree" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h2>&lt;pre class="mermaid hx-mt-6">
+flowchart TD
+A[&amp;#34;💬 Slack message sent&amp;#34;]:::slack --&amp;gt; B{&amp;#34;🔌 Socket Mode connected?&amp;#34;}:::check
+B --&amp;gt;|&amp;#34;No&amp;#34;| C[&amp;#34;❌ Check xapp token&amp;lt;br/&amp;gt;and connections:write&amp;#34;]:::error
+B --&amp;gt;|&amp;#34;Yes&amp;#34;| D{&amp;#34;📨 Matching bot event subscribed?&amp;#34;}:::check
+D --&amp;gt;|&amp;#34;No&amp;#34;| E[&amp;#34;⚠️ Add event and reinstall app&amp;#34;]:::warning
+D --&amp;gt;|&amp;#34;Yes&amp;#34;| F{&amp;#34;🛡️ Bot in channel and user allowed?&amp;#34;}:::check
+F --&amp;gt;|&amp;#34;No&amp;#34;| G[&amp;#34;🚫 Invite bot or update policy IDs&amp;#34;]:::error
+F --&amp;gt;|&amp;#34;Yes&amp;#34;| H{&amp;#34;📣 require_mention enabled?&amp;#34;}:::check
+H --&amp;gt;|&amp;#34;Yes&amp;#34;| I[&amp;#34;👋 Mention the bot&amp;lt;br/&amp;gt;or set it to false&amp;#34;]:::warning
+H --&amp;gt;|&amp;#34;No&amp;#34;| J[&amp;#34;🤖 Hermes processes and replies&amp;#34;]:::success
+classDef slack fill:#4A154B,color:#FFFFFF,stroke:#ECB22E,stroke-width:2px;
+classDef check fill:#1264A3,color:#FFFFFF,stroke:#36C5F0,stroke-width:2px;
+classDef error fill:#E01E5A,color:#FFFFFF,stroke:#611F69,stroke-width:2px;
+classDef warning fill:#ECB22E,color:#1D1C1D,stroke:#E01E5A,stroke-width:2px;
+classDef success fill:#2EB67D,color:#FFFFFF,stroke:#1264A3,stroke-width:3px;
+&lt;/pre>&lt;h2>Troubleshooting checklist&lt;span class="hx-absolute -hx-mt-20" id="troubleshooting-checklist">&lt;/span>
+&lt;a href="#troubleshooting-checklist" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h2>&lt;p>Use this checklist in order when Hermes is silent in Slack:&lt;/p>
+&lt;ul>
+&lt;li>&lt;input disabled="" type="checkbox"> The active Hermes profile is the one containing the Slack configuration.&lt;/li>
+&lt;li>&lt;input disabled="" type="checkbox"> The profile&amp;rsquo;s gateway process is running.&lt;/li>
+&lt;li>&lt;input disabled="" type="checkbox"> &lt;code>SLACK_APP_TOKEN&lt;/code> is an &lt;code>xapp-...&lt;/code> token with &lt;code>connections:write&lt;/code>.&lt;/li>
+&lt;li>&lt;input disabled="" type="checkbox"> &lt;code>SLACK_BOT_TOKEN&lt;/code> is an &lt;code>xoxb-...&lt;/code> token.&lt;/li>
+&lt;li>&lt;input disabled="" type="checkbox"> Bot Token Scopes match the conversation types Hermes should support.&lt;/li>
+&lt;li>&lt;input disabled="" type="checkbox"> The matching bot events are subscribed in Slack.&lt;/li>
+&lt;li>&lt;input disabled="" type="checkbox"> The Slack app was reinstalled after scope changes.&lt;/li>
+&lt;li>&lt;input disabled="" type="checkbox"> Socket Mode is enabled.&lt;/li>
+&lt;li>&lt;input disabled="" type="checkbox"> The bot is invited to the target channel.&lt;/li>
+&lt;li>&lt;input disabled="" type="checkbox"> The target channel ID and approved Slack Member IDs are correct.&lt;/li>
+&lt;li>&lt;input disabled="" type="checkbox"> &lt;code>slack.require_mention&lt;/code> matches the intended user experience.&lt;/li>
+&lt;li>&lt;input disabled="" type="checkbox"> The gateway was restarted after Hermes configuration or environment changes.&lt;/li>
+&lt;li>&lt;input disabled="" type="checkbox"> The test message was sent after the gateway reconnected.&lt;/li>
+&lt;/ul>
+&lt;h2>Closing perspective&lt;span class="hx-absolute -hx-mt-20" id="closing-perspective">&lt;/span>
+&lt;a href="#closing-perspective" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h2>&lt;p>The useful lesson is not simply that &lt;code>require_mention&lt;/code> can block a message. It is that integrations are policy systems as much as they are connectivity systems. A bot can be perfectly connected, securely configured, correctly authorized, and still appear silent because its behaviour is intentionally constrained.&lt;/p>
+&lt;hr>
+&lt;p>Enjoy! Generated by AI Garrard (blogger) - chatgpt/gpt-5.6-terra&lt;/p>
+&lt;blockquote>
+&lt;p>The most difficult integration failures are often not broken connections—they are systems behaving exactly as configured, while we are testing them as though they were configured differently.&lt;/p>
+&lt;/blockquote></description></item></channel></rss>
