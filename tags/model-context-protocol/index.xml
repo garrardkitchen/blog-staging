@@ -1,4 +1,1709 @@
-<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>Garrard Kitchen – Model-Context-Protocol</title><link>https://blog-dev.garrardkitchen.com/tags/model-context-protocol/</link><description>Recent content in Model-Context-Protocol on Garrard Kitchen</description><generator>Hugo -- gohugo.io</generator><language>en</language><lastBuildDate>Thu, 23 Jul 2026 00:00:00 +0000</lastBuildDate><atom:link href="https://blog-dev.garrardkitchen.com/tags/model-context-protocol/index.xml" rel="self" type="application/rss+xml"/><item><title>MCP Explorer: Install, Explore, and Test MCP Servers with Confidence</title><link>https://blog-dev.garrardkitchen.com/ai/mcp-explorer-x-install-use-test/</link><pubDate>Thu, 23 Jul 2026 00:00:00 +0000</pubDate><guid>https://blog-dev.garrardkitchen.com/ai/mcp-explorer-x-install-use-test/</guid><description>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>Garrard Kitchen – Model-Context-Protocol</title><link>https://blog-dev.garrardkitchen.com/tags/model-context-protocol/</link><description>Recent content in Model-Context-Protocol on Garrard Kitchen</description><generator>Hugo -- gohugo.io</generator><language>en</language><lastBuildDate>Sat, 01 Aug 2026 00:00:00 +0000</lastBuildDate><atom:link href="https://blog-dev.garrardkitchen.com/tags/model-context-protocol/index.xml" rel="self" type="application/rss+xml"/><item><title>🔐 Securing MCP Servers with .NET</title><link>https://blog-dev.garrardkitchen.com/ai/securing-mcp-servers-with-dotnet/</link><pubDate>Sat, 01 Aug 2026 00:00:00 +0000</pubDate><guid>https://blog-dev.garrardkitchen.com/ai/securing-mcp-servers-with-dotnet/</guid><description>
+&lt;h2>The minimum security controls for a production-grade Model Context Protocol server&lt;span class="hx-absolute -hx-mt-20" id="the-minimum-security-controls-for-a-production-grade-model-context-protocol-server">&lt;/span>
+&lt;a href="#the-minimum-security-controls-for-a-production-grade-model-context-protocol-server" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h2>&lt;blockquote>
+&lt;p>&lt;strong>A practical security baseline for C#, ASP.NET Core, Streamable HTTP and Azure&lt;/strong>&lt;/p>
+&lt;/blockquote>
+&lt;p>Every important technology begins with a period of optimism.&lt;/p>
+&lt;p>We focus on what it enables. We celebrate how quickly it connects systems that previously required bespoke integration. We build demonstrations, prove the value and then—usually after the first uncomfortable incident—ask the question we should have asked at the beginning:&lt;/p>
+&lt;p>&lt;strong>What new authority did we just create?&lt;/strong>&lt;/p>
+&lt;p>That question matters enormously for the Model Context Protocol (MCP).&lt;/p>
+&lt;p>An ordinary API waits for a caller to select an operation. An MCP server publishes tools, resources and prompts to a model-driven client that may select and combine them dynamically. The server can become the bridge between probabilistic reasoning and deterministic enterprise systems: source control, databases, ticketing platforms, cloud control planes, customer records and internal knowledge.&lt;/p>
+&lt;p>That makes MCP useful. It also makes an insecure MCP server a particularly efficient confused deputy.&lt;/p>
+&lt;p>The security goal is not to make the model “trustworthy”. A model can be manipulated by hostile instructions embedded in a user prompt, document, tool description or tool result. The goal is to ensure that even when the reasoning layer is wrong, manipulated or simply overconfident, the deterministic system around it constrains the damage.&lt;/p>
+&lt;p>This article defines the &lt;strong>minimum set of security controls that a remote MCP server written in C# on ASP.NET Core should implement before it handles production data or invokes production actions&lt;/strong>. It draws from:&lt;/p>
+&lt;ul>
+&lt;li>the stable &lt;a href="https://modelcontextprotocol.io/specification/2025-11-25" target="_blank" rel="noopener">MCP specification dated 25 November 2025&lt;/a>;&lt;/li>
+&lt;li>the MCP project’s &lt;a href="https://modelcontextprotocol.io/docs/tutorials/security/security_best_practices" target="_blank" rel="noopener">Security Best Practices&lt;/a>;&lt;/li>
+&lt;li>the &lt;a href="https://owasp.org/www-project-mcp-top-10/" target="_blank" rel="noopener">OWASP MCP Top 10 v0.1 beta&lt;/a>;&lt;/li>
+&lt;li>the &lt;a href="https://owasp.org/API-Security/editions/2023/en/0x11-t10/" target="_blank" rel="noopener">OWASP API Security Top 10:2023&lt;/a>;&lt;/li>
+&lt;li>the &lt;a href="https://owasp.org/Top10/2025/" target="_blank" rel="noopener">OWASP Top 10:2025&lt;/a>;&lt;/li>
+&lt;li>the &lt;a href="https://genai.owasp.org/resource/a-practical-guide-for-secure-mcp-server-development/" target="_blank" rel="noopener">OWASP Practical Guide for Secure MCP Server Development&lt;/a>; and&lt;/li>
+&lt;li>current ASP.NET Core and .NET security capabilities.&lt;/li>
+&lt;/ul>
+&lt;div class="hx-overflow-x-auto hx-mt-6 hx-flex hx-flex-col hx-rounded-lg hx-border hx-py-4 hx-px-4 contrast-more:hx-border-current contrast-more:dark:hx-border-current hx-border-indigo-200 hx-bg-indigo-100 hx-text-indigo-900 dark:hx-border-indigo-200/30 dark:hx-bg-indigo-900/30 dark:hx-text-indigo-200">
+&lt;p class="hx-flex hx-items-center hx-font-medium">&lt;svg height=16px class="hx-inline-block hx-align-middle hx-mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">&lt;path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>&lt;/svg>Important&lt;/p>
+&lt;div class="hx-w-full hx-min-w-0 hx-leading-7">
+&lt;div class="hx-mt-6 hx-leading-7 first:hx-mt-0">&lt;p>This is a minimum viable &lt;strong>security baseline&lt;/strong>, not a compliance certificate. A server that can modify infrastructure, transfer money, administer identities or access regulated data needs additional controls based on its threat model and business impact.&lt;/p>&lt;/div>
+&lt;/div>
+&lt;/div>
+&lt;hr>
+&lt;h2>MCP changes the shape of the API threat model&lt;span class="hx-absolute -hx-mt-20" id="mcp-changes-the-shape-of-the-api-threat-model">&lt;/span>
+&lt;a href="#mcp-changes-the-shape-of-the-api-threat-model" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h2>&lt;p>An MCP server is still software. It can still suffer from broken access control, injection, security misconfiguration, vulnerable dependencies, SSRF and missing audit evidence. The traditional application and API risks do not disappear.&lt;/p>
+&lt;p>MCP adds another layer:&lt;/p>
+&lt;ul>
+&lt;li>&lt;strong>Tools are discovered dynamically.&lt;/strong> Their names, descriptions and schemas influence model behaviour.&lt;/li>
+&lt;li>&lt;strong>Natural language can become control flow.&lt;/strong> Untrusted content may be interpreted as an instruction rather than inert data.&lt;/li>
+&lt;li>&lt;strong>A client may chain several operations.&lt;/strong> Individually permitted actions can create an unsafe combined outcome.&lt;/li>
+&lt;li>&lt;strong>Authority is often delegated.&lt;/strong> The server may act for a user, a workload or both.&lt;/li>
+&lt;li>&lt;strong>Context crosses trust boundaries.&lt;/strong> Prompts, documents, model output, tool metadata and downstream responses can all affect a decision.&lt;/li>
+&lt;li>&lt;strong>The caller is not necessarily the decision-maker.&lt;/strong> A human may initiate the task, but a model chooses the tool and constructs its arguments.&lt;/li>
+&lt;/ul>
+&lt;p>This means an MCP security design must protect three things simultaneously:&lt;/p>
+&lt;ol>
+&lt;li>the &lt;strong>protocol surface&lt;/strong>;&lt;/li>
+&lt;li>the &lt;strong>tool implementation&lt;/strong>; and&lt;/li>
+&lt;li>the &lt;strong>enterprise capability behind the tool&lt;/strong>.&lt;/li>
+&lt;/ol>
+&lt;p>Securing only the HTTP endpoint is not enough. A perfectly authenticated request can still invoke the wrong tool, against the wrong resource, with excessive authority, using arguments influenced by hostile context.&lt;/p>
+&lt;pre class="mermaid hx-mt-6">
+flowchart TB
+U[&amp;#34;👤 User intent&amp;#34;] --&amp;gt; C[&amp;#34;🧠 MCP client and model&amp;#34;]
+X[&amp;#34;☠️ Untrusted content&amp;#34;] -. &amp;#34;prompt or context injection&amp;#34; .-&amp;gt; C
+C --&amp;gt; G[&amp;#34;🛡️ Identity and policy gateway&amp;#34;]
+G --&amp;gt; S[&amp;#34;🔐 .NET MCP server&amp;#34;]
+S --&amp;gt; T[&amp;#34;🧰 Allow-listed tools&amp;#34;]
+T --&amp;gt; D[&amp;#34;🏢 Enterprise systems&amp;#34;]
+P[&amp;#34;📜 Policy, approval and audit&amp;#34;] -. &amp;#34;constrains every action&amp;#34; .-&amp;gt; G
+P -.-&amp;gt; S
+P -.-&amp;gt; T
+classDef human fill:#dbeafe,stroke:#2563eb,color:#172554,stroke-width:2px;
+classDef threat fill:#fee2e2,stroke:#dc2626,color:#7f1d1d,stroke-width:2px;
+classDef guard fill:#dcfce7,stroke:#16a34a,color:#14532d,stroke-width:2px;
+classDef service fill:#fef3c7,stroke:#d97706,color:#78350f,stroke-width:2px;
+classDef enterprise fill:#ede9fe,stroke:#7c3aed,color:#4c1d95,stroke-width:2px;
+class U,C human;
+class X threat;
+class G,P guard;
+class S,T service;
+class D enterprise;
+&lt;/pre>&lt;p>The diagram makes the governing principle visible:&lt;/p>
+&lt;div class="hx-overflow-x-auto hx-mt-6 hx-flex hx-flex-col hx-rounded-lg hx-border hx-py-4 hx-px-4 contrast-more:hx-border-current contrast-more:dark:hx-border-current hx-border-green-200 hx-bg-green-100 hx-text-green-900 dark:hx-border-green-200/30 dark:hx-bg-green-900/30 dark:hx-text-green-200">
+&lt;p class="hx-flex hx-items-center hx-font-medium">&lt;svg height=16px class="hx-inline-block hx-align-middle hx-mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">&lt;path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/>&lt;/svg>Tip&lt;/p>
+&lt;div class="hx-w-full hx-min-w-0 hx-leading-7">
+&lt;div class="hx-mt-6 hx-leading-7 first:hx-mt-0">&lt;p>&lt;strong>Treat model intent as untrusted input. Authentication proves who initiated a request; it does not prove that the requested action is safe, intended or correctly reasoned.&lt;/strong>&lt;/p>&lt;/div>
+&lt;/div>
+&lt;/div>
+&lt;hr>
+&lt;h2>Which OWASP lists apply?&lt;span class="hx-absolute -hx-mt-20" id="which-owasp-lists-apply">&lt;/span>
+&lt;a href="#which-owasp-lists-apply" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h2>&lt;p>Several OWASP lists overlap here, but they answer different questions.&lt;/p>
+&lt;table>
+&lt;thead>
+&lt;tr>
+&lt;th>Source&lt;/th>
+&lt;th>What it contributes to an MCP threat model&lt;/th>
+&lt;/tr>
+&lt;/thead>
+&lt;tbody>
+&lt;tr>
+&lt;td>&lt;a href="https://owasp.org/Top10/2025/" target="_blank" rel="noopener">OWASP Top 10:2025&lt;/a>&lt;/td>
+&lt;td>General application risks such as broken access control, security misconfiguration, supply-chain failure, cryptographic failure, injection, insecure design and logging failure.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>&lt;a href="https://owasp.org/API-Security/editions/2023/en/0x11-t10/" target="_blank" rel="noopener">OWASP API Security Top 10:2023&lt;/a>&lt;/td>
+&lt;td>API-specific risks including object- and function-level authorization, unrestricted resource consumption, SSRF, unsafe downstream API consumption and inventory failure.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>&lt;a href="https://owasp.org/www-project-mcp-top-10/" target="_blank" rel="noopener">OWASP MCP Top 10 v0.1&lt;/a>&lt;/td>
+&lt;td>MCP-specific concerns: tool poisoning, scope creep, intent-flow subversion, context over-sharing, shadow MCP deployments and token handling.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>&lt;a href="https://genai.owasp.org/initiatives/agentic-security-initiative/" target="_blank" rel="noopener">OWASP Top 10 for Agentic Applications 2026&lt;/a>&lt;/td>
+&lt;td>Broader agentic-system risks where multiple agents, memory, planning and autonomous action extend beyond one MCP server.&lt;/td>
+&lt;/tr>
+&lt;/tbody>
+&lt;/table>
+&lt;p>The MCP list is valuable, but its status matters. As of July 2026, OWASP labels it &lt;strong>v0.1, Phase 3 beta and pilot testing&lt;/strong>. It should inform the threat model, not be presented as a final compliance standard.&lt;/p>
+&lt;p>Its current ten risks are:&lt;/p>
+&lt;table>
+&lt;thead>
+&lt;tr>
+&lt;th>ID&lt;/th>
+&lt;th>Risk&lt;/th>
+&lt;th>Minimum server response&lt;/th>
+&lt;/tr>
+&lt;/thead>
+&lt;tbody>
+&lt;tr>
+&lt;td>MCP01&lt;/td>
+&lt;td>Token mismanagement and secret exposure&lt;/td>
+&lt;td>Short-lived audience-bound tokens, secure secret storage, redaction and no token logging.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>MCP02&lt;/td>
+&lt;td>Privilege escalation via scope creep&lt;/td>
+&lt;td>Narrow scopes, tool-level policy, least-privilege downstream identities and periodic access review.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>MCP03&lt;/td>
+&lt;td>Tool poisoning&lt;/td>
+&lt;td>Controlled tool registration, immutable reviewed metadata, provenance and change detection.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>MCP04&lt;/td>
+&lt;td>Software supply-chain attacks&lt;/td>
+&lt;td>Locked dependencies, vulnerability audit, trusted feeds, signed build provenance and image scanning.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>MCP05&lt;/td>
+&lt;td>Command injection and execution&lt;/td>
+&lt;td>No shell construction from tool input; strict schemas, allow-lists and sandboxed execution where unavoidable.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>MCP06&lt;/td>
+&lt;td>Intent-flow subversion&lt;/td>
+&lt;td>Treat retrieved content and tool output as data; enforce policy outside the model.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>MCP07&lt;/td>
+&lt;td>Insufficient authentication and authorization&lt;/td>
+&lt;td>Deny-by-default authentication, per-tool and per-resource authorization, audience and issuer validation.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>MCP08&lt;/td>
+&lt;td>Lack of audit and telemetry&lt;/td>
+&lt;td>Structured, correlated, tamper-resistant action audit without secrets or unnecessary sensitive content.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>MCP09&lt;/td>
+&lt;td>Shadow MCP servers&lt;/td>
+&lt;td>Approved registry, ownership, inventory, discovery controls and deployment policy.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>MCP10&lt;/td>
+&lt;td>Context injection and over-sharing&lt;/td>
+&lt;td>Tenant and session isolation, output minimisation, classification and explicit context boundaries.&lt;/td>
+&lt;/tr>
+&lt;/tbody>
+&lt;/table>
+&lt;p>The most important conclusion is that no single OWASP list is sufficient. An MCP server is simultaneously a web application, an API, an OAuth resource server, a tool catalogue and part of an AI control loop.&lt;/p>
+&lt;hr>
+&lt;h2>Microsoft’s new MCP guardrail layer&lt;span class="hx-absolute -hx-mt-20" id="microsofts-new-mcp-guardrail-layer">&lt;/span>
+&lt;a href="#microsofts-new-mcp-guardrail-layer" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h2>&lt;p>Microsoft has now released the open-source &lt;strong>Agent Governance Toolkit (AGT)&lt;/strong> and a dedicated extension for servers built with the official MCP C# SDK:&lt;/p>
+&lt;ul>
+&lt;li>&lt;a href="https://microsoft.github.io/agent-governance-toolkit/tutorials/19-dotnet-sdk/" target="_blank" rel="noopener">&lt;code>Microsoft.AgentGovernance&lt;/code>&lt;/a>; and&lt;/li>
+&lt;li>&lt;a href="https://microsoft.github.io/agent-governance-toolkit/tutorials/42-csharp-mcp-extension/" target="_blank" rel="noopener">&lt;code>Microsoft.AgentGovernance.Extensions.ModelContextProtocol&lt;/code>&lt;/a>.&lt;/li>
+&lt;/ul>
+&lt;p>Microsoft’s &lt;a href="https://devblogs.microsoft.com/dotnet/governing-mcp-tool-calls-in-dotnet-with-the-agent-governance-toolkit/" target="_blank" rel="noopener">.NET guidance published on 29 April 2026&lt;/a> positions AGT as a deterministic governance layer around MCP tool execution. It introduces four particularly relevant components:&lt;/p>
+&lt;table>
+&lt;thead>
+&lt;tr>
+&lt;th>Component&lt;/th>
+&lt;th>Security purpose&lt;/th>
+&lt;/tr>
+&lt;/thead>
+&lt;tbody>
+&lt;tr>
+&lt;td>&lt;code>McpGateway&lt;/code>&lt;/td>
+&lt;td>Evaluates tool calls against centralized policy before execution.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>&lt;code>McpSecurityScanner&lt;/code>&lt;/td>
+&lt;td>Scans tool names, descriptions and schemas for poisoning, suspicious instructions and typosquatting indicators.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>&lt;code>McpResponseSanitizer&lt;/code>&lt;/td>
+&lt;td>Inspects tool results before they are returned to the client or reintroduced into model context.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>&lt;code>GovernanceKernel&lt;/code>&lt;/td>
+&lt;td>Coordinates policy, audit events, rate limits, circuit breaking and OpenTelemetry signals.&lt;/td>
+&lt;/tr>
+&lt;/tbody>
+&lt;/table>
+&lt;p>For a C# MCP server, the extension can wrap the official SDK’s tool collection so that:&lt;/p>
+&lt;ul>
+&lt;li>every &lt;code>tools/call&lt;/code> request is evaluated before the tool executes;&lt;/li>
+&lt;li>policy can distinguish authenticated callers using &lt;code>agent_id&lt;/code>, name-identifier or name claims;&lt;/li>
+&lt;li>a deny-by-default policy can expose an explicit allow-list of tools to each caller;&lt;/li>
+&lt;li>denied calls fail closed;&lt;/li>
+&lt;li>unsafe tool definitions can stop server initialization;&lt;/li>
+&lt;li>fallback tool handlers are governed; and&lt;/li>
+&lt;li>text results are sanitized before they leave the server.&lt;/li>
+&lt;/ul>
+&lt;div class="hextra-code-block hx-relative hx-mt-6 first:hx-mt-0 hx-group/code">
+&lt;div>&lt;div class="highlight">&lt;pre tabindex="0" class="chroma">&lt;code class="language-csharp" data-lang="csharp">&lt;span class="line">&lt;span class="cl">&lt;span class="k">using&lt;/span> &lt;span class="nn">AgentGovernance.Extensions.ModelContextProtocol&lt;/span>&lt;span class="p">;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="kt">var&lt;/span> &lt;span class="n">builder&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="n">WebApplication&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">CreateBuilder&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="n">args&lt;/span>&lt;span class="p">);&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n">builder&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Services&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">.&lt;/span>&lt;span class="n">AddMcpServer&lt;/span>&lt;span class="p">()&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">.&lt;/span>&lt;span class="n">WithGovernance&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="n">options&lt;/span> &lt;span class="p">=&amp;gt;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">{&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">options&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">PolicyPaths&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Add&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="s">&amp;#34;policies/mcp.yaml&amp;#34;&lt;/span>&lt;span class="p">);&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">options&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">DefaultAgentId&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="s">&amp;#34;did:mcp:anonymous&amp;#34;&lt;/span>&lt;span class="p">;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">options&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">ServerName&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="s">&amp;#34;enterprise-mcp&amp;#34;&lt;/span>&lt;span class="p">;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">options&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">ScanToolsOnStartup&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="kc">true&lt;/span>&lt;span class="p">;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">options&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">FailOnUnsafeTools&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="kc">true&lt;/span>&lt;span class="p">;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">options&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">SanitizeResponses&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="kc">true&lt;/span>&lt;span class="p">;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">options&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">GovernFallbackHandlers&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="kc">true&lt;/span>&lt;span class="p">;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">});&lt;/span>&lt;/span>&lt;/span>&lt;/code>&lt;/pre>&lt;/div>&lt;/div>&lt;div class="hextra-code-copy-btn-container hx-opacity-0 hx-transition group-hover/code:hx-opacity-100 hx-flex hx-gap-1 hx-absolute hx-m-[11px] hx-right-0 hx-top-0">
+&lt;button
+class="hextra-code-copy-btn hx-group/copybtn hx-transition-all active:hx-opacity-50 hx-bg-primary-700/5 hx-border hx-border-black/5 hx-text-gray-600 hover:hx-text-gray-900 hx-rounded-md hx-p-1.5 dark:hx-bg-primary-300/10 dark:hx-border-white/10 dark:hx-text-gray-400 dark:hover:hx-text-gray-50"
+title="Copy code"
+>
+&lt;div class="copy-icon group-[.copied]/copybtn:hx-hidden hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;div class="success-icon hx-hidden group-[.copied]/copybtn:hx-block hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;/button>
+&lt;/div>
+&lt;/div>
+&lt;p>&lt;code>DefaultAgentId&lt;/code> is a fallback policy identity, not authentication. A production server must populate the request principal from a validated access token and should normally deny the anonymous fallback. The extension resolves an agent identity from the &lt;code>agent_id&lt;/code> claim, &lt;code>ClaimTypes.NameIdentifier&lt;/code>, &lt;code>User.Identity.Name&lt;/code>, a request item, and finally &lt;code>DefaultAgentId&lt;/code>. This enables different tool policies for different callers, but it does not prove that the identity is genuine; ASP.NET Core authentication must do that first.&lt;/p>
+&lt;p>The minimum useful policy is &lt;strong>deny by default, then explicitly allow a named tool for a named class of caller&lt;/strong>. Treat tool discovery and tool execution as separate decisions: a caller should not be shown a high-risk tool merely because a later policy would block its invocation. Where the current SDK or extension cannot filter &lt;code>tools/list&lt;/code> per caller, split tool catalogues across separately authorized MCP servers or add a governed discovery layer.&lt;/p>
+&lt;h3>What the extension enforces—and what still needs wiring&lt;span class="hx-absolute -hx-mt-20" id="what-the-extension-enforcesand-what-still-needs-wiring">&lt;/span>
+&lt;a href="#what-the-extension-enforcesand-what-still-needs-wiring" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h3>&lt;p>The Agent Governance Toolkit is a wider ecosystem than the C# MCP extension. That distinction matters when assessing a control:&lt;/p>
+&lt;table>
+&lt;thead>
+&lt;tr>
+&lt;th>Capability&lt;/th>
+&lt;th>C# MCP extension behaviour&lt;/th>
+&lt;th>Production responsibility&lt;/th>
+&lt;/tr>
+&lt;/thead>
+&lt;tbody>
+&lt;tr>
+&lt;td>Pre-execution policy&lt;/td>
+&lt;td>Wraps registered tools and evaluates every &lt;code>tools/call&lt;/code>.&lt;/td>
+&lt;td>Author restrictive policies, test deny paths and bind decisions to authenticated identities.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>Tool-definition scanning&lt;/td>
+&lt;td>Scans tool names, descriptions and schemas during startup; unsafe definitions can fail initialization.&lt;/td>
+&lt;td>Scan again in CI/CD and govern tool or package changes through review.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>Response sanitization&lt;/td>
+&lt;td>Rewrites supported unsafe text blocks before returning them.&lt;/td>
+&lt;td>Test non-text content, structured payloads, resources, prompts and streaming paths separately.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>Fallback handlers&lt;/td>
+&lt;td>Can govern fallback &lt;code>tools/call&lt;/code> handlers.&lt;/td>
+&lt;td>Keep &lt;code>GovernFallbackHandlers&lt;/code> enabled and test custom routing paths.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>Audit and telemetry&lt;/td>
+&lt;td>&lt;code>GovernanceKernel&lt;/code> emits audit events and OpenTelemetry signals.&lt;/td>
+&lt;td>Export them to a protected sink, alert on denials and never attach raw sensitive content.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>Rate limits and circuit breakers&lt;/td>
+&lt;td>Available through the wider governance and reliability capabilities; they are not established merely by calling &lt;code>WithGovernance&lt;/code>.&lt;/td>
+&lt;td>Configure and verify limits at the gateway, server and downstream dependency layers.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>PII and secret protection&lt;/td>
+&lt;td>Provides fast pattern-based scanning and sanitization concepts at the MCP boundary.&lt;/td>
+&lt;td>Add comprehensive classification, redaction, minimization and data-loss controls.&lt;/td>
+&lt;/tr>
+&lt;/tbody>
+&lt;/table>
+&lt;div class="hx-overflow-x-auto hx-mt-6 hx-flex hx-flex-col hx-rounded-lg hx-border hx-py-4 hx-px-4 contrast-more:hx-border-current contrast-more:dark:hx-border-current hx-border-amber-200 hx-bg-amber-100 hx-text-amber-900 dark:hx-border-amber-200/30 dark:hx-bg-amber-900/30 dark:hx-text-amber-200">
+&lt;p class="hx-flex hx-items-center hx-font-medium">&lt;svg height=16px class="hx-inline-block hx-align-middle hx-mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">&lt;path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>&lt;/svg>Warning&lt;/p>
+&lt;div class="hx-w-full hx-min-w-0 hx-leading-7">
+&lt;div class="hx-mt-6 hx-leading-7 first:hx-mt-0">&lt;p>Installing a governance package is not evidence that governance is active. Prove each control with a negative test: an unauthorized identity, an unlisted tool, a poisoned description, a credential-bearing response, a PII-bearing response, a fallback handler and a failed guardrail dependency. A guardrail that has never blocked anything in a test is still an architectural aspiration.&lt;/p>&lt;/div>
+&lt;/div>
+&lt;/div>
+&lt;p>This directly supports several controls in the OWASP MCP beta list: tool poisoning, intent-flow subversion, insufficient tool authorization, missing telemetry and context over-sharing.&lt;/p>
+&lt;div class="hx-overflow-x-auto hx-mt-6 hx-flex hx-flex-col hx-rounded-lg hx-border hx-py-4 hx-px-4 contrast-more:hx-border-current contrast-more:dark:hx-border-current hx-border-indigo-200 hx-bg-indigo-100 hx-text-indigo-900 dark:hx-border-indigo-200/30 dark:hx-bg-indigo-900/30 dark:hx-text-indigo-200">
+&lt;p class="hx-flex hx-items-center hx-font-medium">&lt;svg height=16px class="hx-inline-block hx-align-middle hx-mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">&lt;path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>&lt;/svg>Important&lt;/p>
+&lt;div class="hx-w-full hx-min-w-0 hx-leading-7">
+&lt;div class="hx-mt-6 hx-leading-7 first:hx-mt-0">&lt;p>AGT is currently a &lt;strong>Microsoft-signed public preview&lt;/strong>. Microsoft describes the releases as production-quality, but explicitly warns that APIs may change before general availability. Pin the package version, test the exact release and do not silently float to a newer preview.&lt;/p>&lt;/div>
+&lt;/div>
+&lt;/div>
+&lt;h3>What Microsoft recommends for PII&lt;span class="hx-absolute -hx-mt-20" id="what-microsoft-recommends-for-pii">&lt;/span>
+&lt;a href="#what-microsoft-recommends-for-pii" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h3>&lt;p>Microsoft’s architecture is best understood as two complementary layers.&lt;/p>
+&lt;h4>Layer 1: enforce MCP flow policy&lt;span class="hx-absolute -hx-mt-20" id="layer-1-enforce-mcp-flow-policy">&lt;/span>
+&lt;a href="#layer-1-enforce-mcp-flow-policy" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h4>&lt;p>AGT scans data at the MCP boundary. Its MCP Security Gateway documentation describes response inspection for:&lt;/p>
+&lt;ul>
+&lt;li>email addresses;&lt;/li>
+&lt;li>US phone numbers;&lt;/li>
+&lt;li>US Social Security numbers;&lt;/li>
+&lt;li>credit-card numbers;&lt;/li>
+&lt;li>IPv4 addresses;&lt;/li>
+&lt;li>bearer tokens and JWTs;&lt;/li>
+&lt;li>API keys, connection strings and Azure SAS tokens;&lt;/li>
+&lt;li>prompt-injection patterns; and&lt;/li>
+&lt;li>possible exfiltration URLs.&lt;/li>
+&lt;/ul>
+&lt;p>The gateway supports three conceptual outcomes:&lt;/p>
+&lt;table>
+&lt;thead>
+&lt;tr>
+&lt;th>Mode&lt;/th>
+&lt;th>Behaviour&lt;/th>
+&lt;/tr>
+&lt;/thead>
+&lt;tbody>
+&lt;tr>
+&lt;td>Block&lt;/td>
+&lt;td>Reject a response when a configured threat is found.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>Sanitize&lt;/td>
+&lt;td>Remove supported injection markers and redact recognized credentials; PII and exfiltration findings may still be blocked.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>Log&lt;/td>
+&lt;td>Allow the response but record the finding for observation and tuning.&lt;/td>
+&lt;/tr>
+&lt;/tbody>
+&lt;/table>
+&lt;p>Microsoft also advises keeping raw PII and credentials out of audit records: record the category, policy decision, rule identifier, caller, tool and correlation identifier—not the matched value. Apply the same rule to exception messages, distributed traces, request capture, Application Insights custom dimensions and dead-letter queues. “We redacted the application log” is not much comfort if the bearer token is enjoying a second career in telemetry.&lt;/p>
+&lt;h4>Layer 2: use a dedicated PII service for serious data protection&lt;span class="hx-absolute -hx-mt-20" id="layer-2-use-a-dedicated-pii-service-for-serious-data-protection">&lt;/span>
+&lt;a href="#layer-2-use-a-dedicated-pii-service-for-serious-data-protection" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h4>&lt;p>AGT’s local detection is useful as a fast enforcement gate, but it is primarily pattern-driven and its documented categories are narrow and partly US-centric. It should not be the only PII control for international, health, financial or regulated workloads.&lt;/p>
+&lt;p>For broader detection, classification and redaction, Microsoft provides &lt;a href="https://learn.microsoft.com/en-us/azure/ai-services/language-service/personally-identifiable-information/overview" target="_blank" rel="noopener">PII detection in Azure Language&lt;/a>. The service can identify and redact PII and protected health information across text and conversations, returning entity categories, confidence scores and redacted content. The stable Text PII API dated &lt;code>2026-05-01&lt;/code> is generally available. Microsoft’s &lt;a href="https://learn.microsoft.com/en-us/azure/ai-services/language-service/whats-new" target="_blank" rel="noopener">June 2026 release notes&lt;/a> confirm that synthetic replacement, confidence thresholds, exclusion values and entity synonyms moved into that GA release; newer entity types and some conversation improvements remain preview capabilities.&lt;/p>
+&lt;p>For adversarial prompts and documents, &lt;a href="https://learn.microsoft.com/en-us/azure/ai-services/content-safety/concepts/jailbreak-detection" target="_blank" rel="noopener">Azure AI Content Safety Prompt Shields&lt;/a> provides another specialized control. Prompt Shields addresses prompt and document attacks; it is not a PII classifier.&lt;/p>
+&lt;p>These controls solve different problems:&lt;/p>
+&lt;table>
+&lt;thead>
+&lt;tr>
+&lt;th>Control&lt;/th>
+&lt;th>Primary question&lt;/th>
+&lt;th>It does &lt;strong>not&lt;/strong> replace&lt;/th>
+&lt;/tr>
+&lt;/thead>
+&lt;tbody>
+&lt;tr>
+&lt;td>AGT policy&lt;/td>
+&lt;td>Is this caller allowed to invoke this tool with this action?&lt;/td>
+&lt;td>OAuth validation, resource authorization or consent.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>AGT scanning and sanitization&lt;/td>
+&lt;td>Does the MCP definition or result contain a recognized unsafe pattern?&lt;/td>
+&lt;td>Full international PII classification or business-data policy.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>Azure Language PII&lt;/td>
+&lt;td>Which personal or health entities are present, and what should be redacted?&lt;/td>
+&lt;td>Prompt-injection detection or tool authorization.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>Prompt Shields&lt;/td>
+&lt;td>Does a user prompt or retrieved document appear to contain an adversarial attack?&lt;/td>
+&lt;td>Deterministic policy, PII detection or output authorization.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>Source minimization&lt;/td>
+&lt;td>Does the tool need to retrieve this field or record at all?&lt;/td>
+&lt;td>The remaining boundary controls—but it reduces what they must catch.&lt;/td>
+&lt;/tr>
+&lt;/tbody>
+&lt;/table>
+&lt;h3>Put the PII control at every data boundary that matters&lt;span class="hx-absolute -hx-mt-20" id="put-the-pii-control-at-every-data-boundary-that-matters">&lt;/span>
+&lt;a href="#put-the-pii-control-at-every-data-boundary-that-matters" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h3>&lt;p>PII protection is not a single output filter. An MCP transaction can expose sensitive data through tool arguments, downstream queries, tool results, model context, logs, traces, caches, notifications and error paths. Use the following sequence:&lt;/p>
+&lt;ol>
+&lt;li>&lt;strong>Classify the tool and fields before deployment.&lt;/strong> Record which PII categories the tool may accept or return, the lawful purpose, retention period, permitted regions and whether model processing is allowed.&lt;/li>
+&lt;li>&lt;strong>Minimize before retrieval.&lt;/strong> Project only required fields, constrain rows to the caller’s authorized scope and prefer aggregates or opaque identifiers over raw records.&lt;/li>
+&lt;li>&lt;strong>Inspect untrusted input.&lt;/strong> Run Prompt Shields against relevant user prompts and retrieved document content, while still applying deterministic schemas and authorization.&lt;/li>
+&lt;li>&lt;strong>Detect and redact substantive PII.&lt;/strong> Use Azure Language where the classification requirement exceeds AGT’s documented pattern set. Decide per entity whether to allow, label, mask, synthetically replace or block.&lt;/li>
+&lt;li>&lt;strong>Apply the final MCP boundary policy.&lt;/strong> Use AGT response sanitization and policy to prevent recognized credentials, injections and prohibited output from re-entering model context.&lt;/li>
+&lt;li>&lt;strong>Emit category-only evidence.&lt;/strong> Preserve the fact that a control fired, its category and outcome, while excluding the detected value and unnecessary surrounding text.&lt;/li>
+&lt;li>&lt;strong>Fail closed where the control is mandatory.&lt;/strong> If the PII or prompt-attack service is unavailable, do not quietly send the uninspected payload to the model. Return a safe error or route to an explicitly approved degraded mode.&lt;/li>
+&lt;/ol>
+&lt;div class="hx-overflow-x-auto hx-mt-6 hx-flex hx-flex-col hx-rounded-lg hx-border hx-py-4 hx-px-4 contrast-more:hx-border-current contrast-more:dark:hx-border-current hx-border-green-200 hx-bg-green-100 hx-text-green-900 dark:hx-border-green-200/30 dark:hx-bg-green-900/30 dark:hx-text-green-200">
+&lt;p class="hx-flex hx-items-center hx-font-medium">&lt;svg height=16px class="hx-inline-block hx-align-middle hx-mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">&lt;path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/>&lt;/svg>Tip&lt;/p>
+&lt;div class="hx-w-full hx-min-w-0 hx-leading-7">
+&lt;div class="hx-mt-6 hx-leading-7 first:hx-mt-0">&lt;p>Detection confidence is an input to policy, not a permission slip. Tune thresholds using representative multilingual and domain-specific test data, measure false positives and false negatives, and add deterministic detectors for enterprise identifiers that a general PII model cannot know.&lt;/p>&lt;/div>
+&lt;/div>
+&lt;/div>
+&lt;p>The robust pattern is therefore:&lt;/p>
+&lt;pre class="mermaid hx-mt-6">
+flowchart LR
+I[&amp;#34;📥 MCP input&amp;#34;] --&amp;gt; G1[&amp;#34;🛡️ AGT request policy&amp;#34;]
+G1 --&amp;gt; T[&amp;#34;🧰 Governed tool&amp;#34;]
+T --&amp;gt; P[&amp;#34;🔎 Azure Language PII&amp;#34;]
+P --&amp;gt; G2[&amp;#34;🧹 AGT response policy&amp;#34;]
+G2 --&amp;gt; O[&amp;#34;📤 Minimized result&amp;#34;]
+S[&amp;#34;⚔️ Prompt Shields&amp;#34;] -. &amp;#34;inspect hostile prompts and documents&amp;#34; .-&amp;gt; G1
+A[&amp;#34;📜 Category-only audit&amp;#34;] -.-&amp;gt; G1
+A -.-&amp;gt; G2
+classDef data fill:#dbeafe,stroke:#2563eb,color:#172554;
+classDef guard fill:#dcfce7,stroke:#16a34a,color:#14532d,stroke-width:2px;
+classDef tool fill:#fef3c7,stroke:#d97706,color:#78350f;
+classDef audit fill:#ede9fe,stroke:#7c3aed,color:#4c1d95;
+class I,O data;
+class G1,P,G2,S guard;
+class T tool;
+class A audit;
+&lt;/pre>&lt;ol>
+&lt;li>inspect the request before the tool executes;&lt;/li>
+&lt;li>apply deterministic tool and caller policy;&lt;/li>
+&lt;li>minimize data at the source;&lt;/li>
+&lt;li>classify or redact PII before it enters model context;&lt;/li>
+&lt;li>scan and sanitize the final MCP result;&lt;/li>
+&lt;li>fail closed when a required guardrail is unavailable; and&lt;/li>
+&lt;li>audit the decision without persisting the sensitive match.&lt;/li>
+&lt;/ol>
+&lt;p>AGT is therefore an excellent addition to the minimum baseline, but not a replacement for authentication, object-level authorization, data minimization, tenant isolation or a mature PII classification service.&lt;/p>
+&lt;hr>
+&lt;h1>The minimum production security baseline&lt;/h1>&lt;p>The following twelve control groups are the minimum I would accept for a production remote MCP server.&lt;/p>
+&lt;h2>1. Deny anonymous access and authenticate every remote connection&lt;span class="hx-absolute -hx-mt-20" id="1-deny-anonymous-access-and-authenticate-every-remote-connection">&lt;/span>
+&lt;a href="#1-deny-anonymous-access-and-authenticate-every-remote-connection" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h2>&lt;p>A production remote MCP endpoint must not rely on obscurity, network location or possession of the URL. Require authentication for the MCP endpoint and fail closed when authentication is unavailable or ambiguous.&lt;/p>
+&lt;p>For HTTP-based MCP, the stable specification defines an OAuth-based authorization model. The &lt;a href="https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization" target="_blank" rel="noopener">MCP authorization specification&lt;/a> requires MCP servers to validate that presented access tokens were issued specifically for them. It also requires secure token storage and recommends short-lived access tokens.&lt;/p>
+&lt;p>At minimum, validate:&lt;/p>
+&lt;ul>
+&lt;li>the token signature using trusted issuer metadata;&lt;/li>
+&lt;li>the exact issuer;&lt;/li>
+&lt;li>the intended audience or resource;&lt;/li>
+&lt;li>lifetime, including expiry and not-before;&lt;/li>
+&lt;li>the authorized client or workload where policy requires it;&lt;/li>
+&lt;li>delegated scopes for user operations; and&lt;/li>
+&lt;li>tenant boundaries in a multi-tenant deployment.&lt;/li>
+&lt;/ul>
+&lt;p>Do not merely check that a JWT parses. Do not accept a token because it was issued by a familiar identity provider. A valid Microsoft Graph token, for example, is not a valid token for your MCP server.&lt;/p>
+&lt;div class="hextra-code-block hx-relative hx-mt-6 first:hx-mt-0 hx-group/code">
+&lt;div>&lt;div class="highlight">&lt;pre tabindex="0" class="chroma">&lt;code class="language-csharp" data-lang="csharp">&lt;span class="line">&lt;span class="cl">&lt;span class="k">using&lt;/span> &lt;span class="nn">Microsoft.AspNetCore.Authentication.JwtBearer&lt;/span>&lt;span class="p">;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="k">using&lt;/span> &lt;span class="nn">Microsoft.IdentityModel.Tokens&lt;/span>&lt;span class="p">;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="kt">var&lt;/span> &lt;span class="n">builder&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="n">WebApplication&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">CreateBuilder&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="n">args&lt;/span>&lt;span class="p">);&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="kt">var&lt;/span> &lt;span class="n">authority&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="n">builder&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Configuration&lt;/span>&lt;span class="p">[&lt;/span>&lt;span class="s">&amp;#34;Authentication:Authority&amp;#34;&lt;/span>&lt;span class="p">]&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">??&lt;/span> &lt;span class="k">throw&lt;/span> &lt;span class="k">new&lt;/span> &lt;span class="n">InvalidOperationException&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="s">&amp;#34;Authentication authority is required.&amp;#34;&lt;/span>&lt;span class="p">);&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="kt">var&lt;/span> &lt;span class="n">audience&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="n">builder&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Configuration&lt;/span>&lt;span class="p">[&lt;/span>&lt;span class="s">&amp;#34;Authentication:Audience&amp;#34;&lt;/span>&lt;span class="p">]&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">??&lt;/span> &lt;span class="k">throw&lt;/span> &lt;span class="k">new&lt;/span> &lt;span class="n">InvalidOperationException&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="s">&amp;#34;Authentication audience is required.&amp;#34;&lt;/span>&lt;span class="p">);&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n">builder&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Services&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">.&lt;/span>&lt;span class="n">AddAuthentication&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="n">JwtBearerDefaults&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">AuthenticationScheme&lt;/span>&lt;span class="p">)&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">.&lt;/span>&lt;span class="n">AddJwtBearer&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="n">options&lt;/span> &lt;span class="p">=&amp;gt;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">{&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">options&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Authority&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="n">authority&lt;/span>&lt;span class="p">;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">options&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Audience&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="n">audience&lt;/span>&lt;span class="p">;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">options&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">RequireHttpsMetadata&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="kc">true&lt;/span>&lt;span class="p">;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">options&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">MapInboundClaims&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="kc">false&lt;/span>&lt;span class="p">;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">options&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">TokenValidationParameters&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="k">new&lt;/span> &lt;span class="n">TokenValidationParameters&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">{&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">ValidateIssuer&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="kc">true&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">ValidateAudience&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="kc">true&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">ValidateLifetime&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="kc">true&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">ValidateIssuerSigningKey&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="kc">true&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">RequireExpirationTime&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="kc">true&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">RequireSignedTokens&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="kc">true&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">ClockSkew&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="n">TimeSpan&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">FromMinutes&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="m">1&lt;/span>&lt;span class="p">)&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">};&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">});&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n">builder&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Services&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">AddAuthorization&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="n">options&lt;/span> &lt;span class="p">=&amp;gt;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="p">{&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">options&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">FallbackPolicy&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="k">new&lt;/span> &lt;span class="n">Microsoft&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">AspNetCore&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Authorization&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">AuthorizationPolicyBuilder&lt;/span>&lt;span class="p">()&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">.&lt;/span>&lt;span class="n">RequireAuthenticatedUser&lt;/span>&lt;span class="p">()&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">.&lt;/span>&lt;span class="n">Build&lt;/span>&lt;span class="p">();&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="p">});&lt;/span>&lt;/span>&lt;/span>&lt;/code>&lt;/pre>&lt;/div>&lt;/div>&lt;div class="hextra-code-copy-btn-container hx-opacity-0 hx-transition group-hover/code:hx-opacity-100 hx-flex hx-gap-1 hx-absolute hx-m-[11px] hx-right-0 hx-top-0">
+&lt;button
+class="hextra-code-copy-btn hx-group/copybtn hx-transition-all active:hx-opacity-50 hx-bg-primary-700/5 hx-border hx-border-black/5 hx-text-gray-600 hover:hx-text-gray-900 hx-rounded-md hx-p-1.5 dark:hx-bg-primary-300/10 dark:hx-border-white/10 dark:hx-text-gray-400 dark:hover:hx-text-gray-50"
+title="Copy code"
+>
+&lt;div class="copy-icon group-[.copied]/copybtn:hx-hidden hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;div class="success-icon hx-hidden group-[.copied]/copybtn:hx-block hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;/button>
+&lt;/div>
+&lt;/div>
+&lt;p>The fallback policy is deliberate: a newly added endpoint is protected unless somebody explicitly marks it otherwise.&lt;/p>
+&lt;div class="hx-overflow-x-auto hx-mt-6 hx-flex hx-flex-col hx-rounded-lg hx-border hx-py-4 hx-px-4 contrast-more:hx-border-current contrast-more:dark:hx-border-current hx-border-amber-200 hx-bg-amber-100 hx-text-amber-900 dark:hx-border-amber-200/30 dark:hx-bg-amber-900/30 dark:hx-text-amber-200">
+&lt;p class="hx-flex hx-items-center hx-font-medium">&lt;svg height=16px class="hx-inline-block hx-align-middle hx-mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">&lt;path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>&lt;/svg>Warning&lt;/p>
+&lt;div class="hx-w-full hx-min-w-0 hx-leading-7">
+&lt;div class="hx-mt-6 hx-leading-7 first:hx-mt-0">&lt;p>An API key can identify an application, but it usually cannot safely represent delegated user authority, consent, audience, expiry and fine-grained scopes. Do not use a static API key as a convenient substitute for the MCP authorization model on a high-impact server.&lt;/p>&lt;/div>
+&lt;/div>
+&lt;/div>
+&lt;hr>
+&lt;h2>2. Enforce authorization at the tool, operation and resource levels&lt;span class="hx-absolute -hx-mt-20" id="2-enforce-authorization-at-the-tool-operation-and-resource-levels">&lt;/span>
+&lt;a href="#2-enforce-authorization-at-the-tool-operation-and-resource-levels" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h2>&lt;p>Authentication answers “who or what is calling?” Authorization answers:&lt;/p>
+&lt;ul>
+&lt;li>may this identity discover this tool?&lt;/li>
+&lt;li>may it invoke this tool?&lt;/li>
+&lt;li>may it perform this operation?&lt;/li>
+&lt;li>may it act on this particular object?&lt;/li>
+&lt;li>may it access or change these properties?&lt;/li>
+&lt;li>may it do so in this tenant and environment?&lt;/li>
+&lt;/ul>
+&lt;p>MCP tool authorization must therefore cover the same concerns as OWASP API1, API3 and API5: object-level, property-level and function-level authorization.&lt;/p>
+&lt;p>A scope such as &lt;code>mcp.tools&lt;/code> is usually too broad. Prefer capability-specific scopes such as:&lt;/p>
+&lt;ul>
+&lt;li>&lt;code>incidents.read&lt;/code>;&lt;/li>
+&lt;li>&lt;code>incidents.comment&lt;/code>;&lt;/li>
+&lt;li>&lt;code>deployments.read&lt;/code>;&lt;/li>
+&lt;li>&lt;code>deployments.execute.dev&lt;/code>; and&lt;/li>
+&lt;li>&lt;code>deployments.execute.prod&lt;/code>.&lt;/li>
+&lt;/ul>
+&lt;p>Do not infer write permission from read permission. Do not let the model choose a tenant identifier that is trusted without comparison to the authenticated principal. Do not return tools through &lt;code>tools/list&lt;/code> that the caller can never use; discovery itself can expose sensitive capability information.&lt;/p>
+&lt;div class="hextra-code-block hx-relative hx-mt-6 first:hx-mt-0 hx-group/code">
+&lt;div>&lt;div class="highlight">&lt;pre tabindex="0" class="chroma">&lt;code class="language-csharp" data-lang="csharp">&lt;span class="line">&lt;span class="cl">&lt;span class="k">using&lt;/span> &lt;span class="nn">Microsoft.AspNetCore.Authorization&lt;/span>&lt;span class="p">;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n">builder&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Services&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">AddAuthorization&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="n">options&lt;/span> &lt;span class="p">=&amp;gt;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="p">{&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">options&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">AddPolicy&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="s">&amp;#34;Incidents.Read&amp;#34;&lt;/span>&lt;span class="p">,&lt;/span> &lt;span class="n">policy&lt;/span> &lt;span class="p">=&amp;gt;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">policy&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">RequireAuthenticatedUser&lt;/span>&lt;span class="p">()&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">.&lt;/span>&lt;span class="n">RequireClaim&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="s">&amp;#34;scope&amp;#34;&lt;/span>&lt;span class="p">,&lt;/span> &lt;span class="s">&amp;#34;incidents.read&amp;#34;&lt;/span>&lt;span class="p">));&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">options&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">AddPolicy&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="s">&amp;#34;Incidents.Comment&amp;#34;&lt;/span>&lt;span class="p">,&lt;/span> &lt;span class="n">policy&lt;/span> &lt;span class="p">=&amp;gt;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">policy&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">RequireAuthenticatedUser&lt;/span>&lt;span class="p">()&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">.&lt;/span>&lt;span class="n">RequireClaim&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="s">&amp;#34;scope&amp;#34;&lt;/span>&lt;span class="p">,&lt;/span> &lt;span class="s">&amp;#34;incidents.comment&amp;#34;&lt;/span>&lt;span class="p">));&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="p">});&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="kd">public&lt;/span> &lt;span class="kd">sealed&lt;/span> &lt;span class="k">record&lt;/span> &lt;span class="nc">IncidentAccessRequest&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="kt">string&lt;/span> &lt;span class="n">TenantId&lt;/span>&lt;span class="p">,&lt;/span> &lt;span class="kt">string&lt;/span> &lt;span class="n">IncidentId&lt;/span>&lt;span class="p">);&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="kd">public&lt;/span> &lt;span class="kd">sealed&lt;/span> &lt;span class="k">class&lt;/span> &lt;span class="nc">IncidentAuthorizationHandler&lt;/span>&lt;span class="p">(&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">IIncidentAccessStore&lt;/span> &lt;span class="n">accessStore&lt;/span>&lt;span class="p">)&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">:&lt;/span> &lt;span class="n">AuthorizationHandler&lt;/span>&lt;span class="p">&amp;lt;&lt;/span>&lt;span class="n">OperationAuthorizationRequirement&lt;/span>&lt;span class="p">,&lt;/span> &lt;span class="n">IncidentAccessRequest&lt;/span>&lt;span class="p">&amp;gt;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="p">{&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="kd">protected&lt;/span> &lt;span class="kd">override&lt;/span> &lt;span class="kd">async&lt;/span> &lt;span class="n">Task&lt;/span> &lt;span class="n">HandleRequirementAsync&lt;/span>&lt;span class="p">(&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">AuthorizationHandlerContext&lt;/span> &lt;span class="n">context&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">OperationAuthorizationRequirement&lt;/span> &lt;span class="n">requirement&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">IncidentAccessRequest&lt;/span> &lt;span class="n">resource&lt;/span>&lt;span class="p">)&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">{&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="kt">var&lt;/span> &lt;span class="n">subject&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="n">context&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">User&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">FindFirst&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="s">&amp;#34;sub&amp;#34;&lt;/span>&lt;span class="p">)?.&lt;/span>&lt;span class="n">Value&lt;/span>&lt;span class="p">;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="kt">var&lt;/span> &lt;span class="n">tenant&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="n">context&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">User&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">FindFirst&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="s">&amp;#34;tenant_id&amp;#34;&lt;/span>&lt;span class="p">)?.&lt;/span>&lt;span class="n">Value&lt;/span>&lt;span class="p">;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="k">if&lt;/span> &lt;span class="p">(&lt;/span>&lt;span class="n">subject&lt;/span> &lt;span class="k">is&lt;/span> &lt;span class="kc">null&lt;/span> &lt;span class="p">||&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">tenant&lt;/span> &lt;span class="k">is&lt;/span> &lt;span class="kc">null&lt;/span> &lt;span class="p">||&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">!&lt;/span>&lt;span class="n">StringComparer&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Ordinal&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Equals&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="n">tenant&lt;/span>&lt;span class="p">,&lt;/span> &lt;span class="n">resource&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">TenantId&lt;/span>&lt;span class="p">))&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">{&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="k">return&lt;/span>&lt;span class="p">;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">}&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="k">if&lt;/span> &lt;span class="p">(&lt;/span>&lt;span class="k">await&lt;/span> &lt;span class="n">accessStore&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">IsAllowedAsync&lt;/span>&lt;span class="p">(&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">subject&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">resource&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">TenantId&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">resource&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">IncidentId&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">requirement&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Name&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">CancellationToken&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">None&lt;/span>&lt;span class="p">))&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">{&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">context&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Succeed&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="n">requirement&lt;/span>&lt;span class="p">);&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">}&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">}&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="p">}&lt;/span>&lt;/span>&lt;/span>&lt;/code>&lt;/pre>&lt;/div>&lt;/div>&lt;div class="hextra-code-copy-btn-container hx-opacity-0 hx-transition group-hover/code:hx-opacity-100 hx-flex hx-gap-1 hx-absolute hx-m-[11px] hx-right-0 hx-top-0">
+&lt;button
+class="hextra-code-copy-btn hx-group/copybtn hx-transition-all active:hx-opacity-50 hx-bg-primary-700/5 hx-border hx-border-black/5 hx-text-gray-600 hover:hx-text-gray-900 hx-rounded-md hx-p-1.5 dark:hx-bg-primary-300/10 dark:hx-border-white/10 dark:hx-text-gray-400 dark:hover:hx-text-gray-50"
+title="Copy code"
+>
+&lt;div class="copy-icon group-[.copied]/copybtn:hx-hidden hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;div class="success-icon hx-hidden group-[.copied]/copybtn:hx-block hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;/button>
+&lt;/div>
+&lt;/div>
+&lt;p>ASP.NET Core’s &lt;a href="https://learn.microsoft.com/en-us/aspnet/core/security/authorization/policies?view=aspnetcore-10.0" target="_blank" rel="noopener">policy-based authorization&lt;/a> is a good enforcement mechanism, but the architectural rule is more important than the framework:&lt;/p>
+&lt;div class="hx-overflow-x-auto hx-mt-6 hx-flex hx-flex-col hx-rounded-lg hx-border hx-py-4 hx-px-4 contrast-more:hx-border-current contrast-more:dark:hx-border-current hx-border-indigo-200 hx-bg-indigo-100 hx-text-indigo-900 dark:hx-border-indigo-200/30 dark:hx-bg-indigo-900/30 dark:hx-text-indigo-200">
+&lt;p class="hx-flex hx-items-center hx-font-medium">&lt;svg height=16px class="hx-inline-block hx-align-middle hx-mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">&lt;path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>&lt;/svg>Important&lt;/p>
+&lt;div class="hx-w-full hx-min-w-0 hx-leading-7">
+&lt;div class="hx-mt-6 hx-leading-7 first:hx-mt-0">&lt;p>&lt;strong>The model must never be the policy decision point.&lt;/strong> The model can propose an action. Deterministic code must decide whether it is permitted.&lt;/p>&lt;/div>
+&lt;/div>
+&lt;/div>
+&lt;hr>
+&lt;h2>3. Bind tokens to the MCP server and never pass them through&lt;span class="hx-absolute -hx-mt-20" id="3-bind-tokens-to-the-mcp-server-and-never-pass-them-through">&lt;/span>
+&lt;a href="#3-bind-tokens-to-the-mcp-server-and-never-pass-them-through" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h2>&lt;p>Token passthrough is tempting: accept the user’s token and forward it to a downstream API. The MCP security guidance explicitly forbids this pattern because it weakens audience boundaries and can create a confused-deputy path.&lt;/p>
+&lt;p>The MCP server must validate a token intended for the MCP resource. If it needs to call another resource, it should acquire a separate downstream token intended for that resource, using an approved delegation flow or its own workload identity.&lt;/p>
+&lt;pre class="mermaid hx-mt-6">
+sequenceDiagram
+autonumber
+participant C as &amp;#34;🧠 MCP client&amp;#34;
+participant S as &amp;#34;🔐 MCP server&amp;#34;
+participant I as &amp;#34;🪪 Identity provider&amp;#34;
+participant A as &amp;#34;🏢 Downstream API&amp;#34;
+C-&amp;gt;&amp;gt;S: Token with audience = MCP server
+S-&amp;gt;&amp;gt;S: Validate issuer, audience, expiry and scope
+S-&amp;gt;&amp;gt;I: Request downstream token for API audience
+I--&amp;gt;&amp;gt;S: Separate scoped token
+S-&amp;gt;&amp;gt;A: Call with downstream token
+A--&amp;gt;&amp;gt;S: Result
+S--&amp;gt;&amp;gt;C: Minimized tool result
+&lt;/pre>&lt;p>Do not log either token. Do not include it in model context. Do not return it in tool results. Do not persist it as session state unless absolutely required, and then use an encrypted, access-controlled cache with a lifetime no longer than the credential.&lt;/p>
+&lt;p>On Azure, prefer managed identity for server-to-Azure calls. Managed identity removes an application secret from the deployment, but it does not remove the need for least-privilege Azure RBAC and data-plane authorization.&lt;/p>
+&lt;hr>
+&lt;h2>4. Validate the MCP transport, not merely the JSON payload&lt;span class="hx-absolute -hx-mt-20" id="4-validate-the-mcp-transport-not-merely-the-json-payload">&lt;/span>
+&lt;a href="#4-validate-the-mcp-transport-not-merely-the-json-payload" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h2>&lt;p>Streamable HTTP has security requirements beyond TLS.&lt;/p>
+&lt;p>The stable MCP transport specification requires validation of the &lt;code>Origin&lt;/code> header to prevent DNS rebinding attacks. A local server should bind to &lt;code>127.0.0.1&lt;/code>, not every interface. Remote servers should authenticate connections. The current draft continues these protections, but production implementations should target a stable protocol version deliberately rather than silently following a moving draft.&lt;/p>
+&lt;p>Minimum transport controls:&lt;/p>
+&lt;ul>
+&lt;li>HTTPS only outside an explicitly isolated local development environment;&lt;/li>
+&lt;li>an exact allow-list for permitted origins;&lt;/li>
+&lt;li>validation of the HTTP &lt;code>Host&lt;/code> value at the trusted edge or application;&lt;/li>
+&lt;li>explicit supported MCP protocol versions;&lt;/li>
+&lt;li>request content-type and accept-header validation;&lt;/li>
+&lt;li>method restriction for the MCP route;&lt;/li>
+&lt;li>request-body and header-size limits;&lt;/li>
+&lt;li>sensible stream duration, idle and cancellation timeouts;&lt;/li>
+&lt;li>no permissive CORS wildcard with credentials; and&lt;/li>
+&lt;li>correct trusted-proxy configuration.&lt;/li>
+&lt;/ul>
+&lt;div class="hextra-code-block hx-relative hx-mt-6 first:hx-mt-0 hx-group/code">
+&lt;div>&lt;div class="highlight">&lt;pre tabindex="0" class="chroma">&lt;code class="language-csharp" data-lang="csharp">&lt;span class="line">&lt;span class="cl">&lt;span class="kt">var&lt;/span> &lt;span class="n">allowedOrigins&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="n">builder&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Configuration&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">.&lt;/span>&lt;span class="n">GetSection&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="s">&amp;#34;Mcp:AllowedOrigins&amp;#34;&lt;/span>&lt;span class="p">)&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">.&lt;/span>&lt;span class="n">Get&lt;/span>&lt;span class="p">&amp;lt;&lt;/span>&lt;span class="kt">string&lt;/span>&lt;span class="p">[]&amp;gt;()&lt;/span> &lt;span class="p">??&lt;/span> &lt;span class="p">[];&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="kt">var&lt;/span> &lt;span class="n">allowedOriginSet&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="n">allowedOrigins&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">ToHashSet&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="n">StringComparer&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">OrdinalIgnoreCase&lt;/span>&lt;span class="p">);&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="kt">var&lt;/span> &lt;span class="n">app&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="n">builder&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Build&lt;/span>&lt;span class="p">();&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n">app&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Use&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="kd">async&lt;/span> &lt;span class="p">(&lt;/span>&lt;span class="n">context&lt;/span>&lt;span class="p">,&lt;/span> &lt;span class="n">next&lt;/span>&lt;span class="p">)&lt;/span> &lt;span class="p">=&amp;gt;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="p">{&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="k">if&lt;/span> &lt;span class="p">(&lt;/span>&lt;span class="n">context&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Request&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Path&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">StartsWithSegments&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="s">&amp;#34;/mcp&amp;#34;&lt;/span>&lt;span class="p">)&lt;/span> &lt;span class="p">&amp;amp;&amp;amp;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">context&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Request&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Headers&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">TryGetValue&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="s">&amp;#34;Origin&amp;#34;&lt;/span>&lt;span class="p">,&lt;/span> &lt;span class="k">out&lt;/span> &lt;span class="kt">var&lt;/span> &lt;span class="n">origin&lt;/span>&lt;span class="p">)&lt;/span> &lt;span class="p">&amp;amp;&amp;amp;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">!&lt;/span>&lt;span class="n">allowedOriginSet&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Contains&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="n">origin&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">ToString&lt;/span>&lt;span class="p">()))&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">{&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">context&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Response&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">StatusCode&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="n">StatusCodes&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Status403Forbidden&lt;/span>&lt;span class="p">;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="k">await&lt;/span> &lt;span class="n">context&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Response&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">WriteAsJsonAsync&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="k">new&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">{&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">jsonrpc&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="s">&amp;#34;2.0&amp;#34;&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">error&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="k">new&lt;/span> &lt;span class="p">{&lt;/span> &lt;span class="n">code&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="p">-&lt;/span>&lt;span class="m">32000&lt;/span>&lt;span class="p">,&lt;/span> &lt;span class="n">message&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="s">&amp;#34;Origin is not allowed.&amp;#34;&lt;/span> &lt;span class="p">},&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">id&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="p">(&lt;/span>&lt;span class="kt">object?&lt;/span>&lt;span class="p">)&lt;/span>&lt;span class="kc">null&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">});&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="k">return&lt;/span>&lt;span class="p">;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">}&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="k">await&lt;/span> &lt;span class="n">next&lt;/span>&lt;span class="p">();&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="p">});&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n">app&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">UseHttpsRedirection&lt;/span>&lt;span class="p">();&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n">app&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">UseAuthentication&lt;/span>&lt;span class="p">();&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n">app&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">UseAuthorization&lt;/span>&lt;span class="p">();&lt;/span>&lt;/span>&lt;/span>&lt;/code>&lt;/pre>&lt;/div>&lt;/div>&lt;div class="hextra-code-copy-btn-container hx-opacity-0 hx-transition group-hover/code:hx-opacity-100 hx-flex hx-gap-1 hx-absolute hx-m-[11px] hx-right-0 hx-top-0">
+&lt;button
+class="hextra-code-copy-btn hx-group/copybtn hx-transition-all active:hx-opacity-50 hx-bg-primary-700/5 hx-border hx-border-black/5 hx-text-gray-600 hover:hx-text-gray-900 hx-rounded-md hx-p-1.5 dark:hx-bg-primary-300/10 dark:hx-border-white/10 dark:hx-text-gray-400 dark:hover:hx-text-gray-50"
+title="Copy code"
+>
+&lt;div class="copy-icon group-[.copied]/copybtn:hx-hidden hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;div class="success-icon hx-hidden group-[.copied]/copybtn:hx-block hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;/button>
+&lt;/div>
+&lt;/div>
+&lt;p>This is illustrative middleware, not a replacement for native transport protections supplied by the official SDK or gateway. Origin validation should be applied consistently to every MCP connection path.&lt;/p>
+&lt;div class="hx-overflow-x-auto hx-mt-6 hx-flex hx-flex-col hx-rounded-lg hx-border hx-py-4 hx-px-4 contrast-more:hx-border-current contrast-more:dark:hx-border-current hx-border-red-200 hx-bg-red-100 hx-text-red-900 dark:hx-border-red-200/30 dark:hx-bg-red-900/30 dark:hx-text-red-200">
+&lt;p class="hx-flex hx-items-center hx-font-medium">&lt;svg height=16px class="hx-inline-block hx-align-middle hx-mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">&lt;path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>&lt;/svg>Caution&lt;/p>
+&lt;div class="hx-w-full hx-min-w-0 hx-leading-7">
+&lt;div class="hx-mt-6 hx-leading-7 first:hx-mt-0">&lt;p>CORS and origin validation solve different problems. CORS is primarily a browser response policy. MCP origin validation rejects untrusted origins at the server to reduce DNS-rebinding exposure.&lt;/p>&lt;/div>
+&lt;/div>
+&lt;/div>
+&lt;hr>
+&lt;h2>5. Validate every tool argument with a restrictive schema&lt;span class="hx-absolute -hx-mt-20" id="5-validate-every-tool-argument-with-a-restrictive-schema">&lt;/span>
+&lt;a href="#5-validate-every-tool-argument-with-a-restrictive-schema" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h2>&lt;p>Tool arguments are untrusted input even when:&lt;/p>
+&lt;ul>
+&lt;li>the user is authenticated;&lt;/li>
+&lt;li>the model generated them;&lt;/li>
+&lt;li>they conform syntactically to JSON;&lt;/li>
+&lt;li>the client validated the published schema; or&lt;/li>
+&lt;li>the value came from another “trusted” tool.&lt;/li>
+&lt;/ul>
+&lt;p>Validate again on the server.&lt;/p>
+&lt;p>Use:&lt;/p>
+&lt;ul>
+&lt;li>allow-lists instead of deny-lists;&lt;/li>
+&lt;li>bounded string lengths;&lt;/li>
+&lt;li>bounded collection sizes;&lt;/li>
+&lt;li>narrow enums;&lt;/li>
+&lt;li>explicit numeric ranges;&lt;/li>
+&lt;li>canonical identifier formats;&lt;/li>
+&lt;li>strict handling of unknown properties;&lt;/li>
+&lt;li>canonicalized paths constrained to an approved root;&lt;/li>
+&lt;li>URI scheme and destination allow-lists; and&lt;/li>
+&lt;li>domain validation rules independent of prompt wording.&lt;/li>
+&lt;/ul>
+&lt;div class="hextra-code-block hx-relative hx-mt-6 first:hx-mt-0 hx-group/code">
+&lt;div>&lt;div class="highlight">&lt;pre tabindex="0" class="chroma">&lt;code class="language-csharp" data-lang="csharp">&lt;span class="line">&lt;span class="cl">&lt;span class="k">using&lt;/span> &lt;span class="nn">System.ComponentModel.DataAnnotations&lt;/span>&lt;span class="p">;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="kd">public&lt;/span> &lt;span class="kd">enum&lt;/span> &lt;span class="n">DeploymentEnvironment&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="p">{&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">Development&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">Test&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="p">}&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="kd">public&lt;/span> &lt;span class="kd">sealed&lt;/span> &lt;span class="k">record&lt;/span> &lt;span class="nc">StartDeploymentArguments&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="p">{&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="na"> [Required]&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="na"> [RegularExpression(&amp;#34;^[a-z0-9]&lt;/span>&lt;span class="p">[&lt;/span>&lt;span class="n">a&lt;/span>&lt;span class="p">-&lt;/span>&lt;span class="n">z0&lt;/span>&lt;span class="p">-&lt;/span>&lt;span class="m">9&lt;/span>&lt;span class="p">-]{&lt;/span>&lt;span class="m">1&lt;/span>&lt;span class="p">,&lt;/span>&lt;span class="m">61&lt;/span>&lt;span class="p">}[&lt;/span>&lt;span class="n">a&lt;/span>&lt;span class="p">-&lt;/span>&lt;span class="n">z0&lt;/span>&lt;span class="p">-&lt;/span>&lt;span class="m">9&lt;/span>&lt;span class="p">]&lt;/span>&lt;span class="s">$&amp;#34;)]
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="s"> public required string ServiceName { get; init; }
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="s">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="s"> [Required]
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="s"> public required DeploymentEnvironment Environment { get; init; }
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="s">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="s"> [Required]
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="s"> [StringLength(64, MinimumLength = 7)]
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="s"> [RegularExpression(&amp;#34;&lt;/span>&lt;span class="p">^[&lt;/span>&lt;span class="n">a&lt;/span>&lt;span class="p">-&lt;/span>&lt;span class="n">fA&lt;/span>&lt;span class="p">-&lt;/span>&lt;span class="n">F0&lt;/span>&lt;span class="p">-&lt;/span>&lt;span class="m">9&lt;/span>&lt;span class="p">]+&lt;/span>&lt;span class="err">$&lt;/span>&lt;span class="s">&amp;#34;)]
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="s">&lt;/span> &lt;span class="kd">public&lt;/span> &lt;span class="n">required&lt;/span> &lt;span class="kt">string&lt;/span> &lt;span class="n">CommitSha&lt;/span> &lt;span class="p">{&lt;/span> &lt;span class="k">get&lt;/span>&lt;span class="p">;&lt;/span> &lt;span class="k">init&lt;/span>&lt;span class="p">;&lt;/span> &lt;span class="p">}&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="p">}&lt;/span>&lt;/span>&lt;/span>&lt;/code>&lt;/pre>&lt;/div>&lt;/div>&lt;div class="hextra-code-copy-btn-container hx-opacity-0 hx-transition group-hover/code:hx-opacity-100 hx-flex hx-gap-1 hx-absolute hx-m-[11px] hx-right-0 hx-top-0">
+&lt;button
+class="hextra-code-copy-btn hx-group/copybtn hx-transition-all active:hx-opacity-50 hx-bg-primary-700/5 hx-border hx-border-black/5 hx-text-gray-600 hover:hx-text-gray-900 hx-rounded-md hx-p-1.5 dark:hx-bg-primary-300/10 dark:hx-border-white/10 dark:hx-text-gray-400 dark:hover:hx-text-gray-50"
+title="Copy code"
+>
+&lt;div class="copy-icon group-[.copied]/copybtn:hx-hidden hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;div class="success-icon hx-hidden group-[.copied]/copybtn:hx-block hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;/button>
+&lt;/div>
+&lt;/div>
+&lt;p>Notice that production is not in the enum. A model cannot persuade a compiled allow-list to contain another value. Production deployment should be a separate capability with a separate policy and approval path.&lt;/p>
+&lt;h3>Command execution&lt;span class="hx-absolute -hx-mt-20" id="command-execution">&lt;/span>
+&lt;a href="#command-execution" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h3>&lt;p>If a tool accepts free text and concatenates it into a shell command, the design is already in trouble.&lt;/p>
+&lt;p>Avoid:&lt;/p>
+&lt;div class="hextra-code-block hx-relative hx-mt-6 first:hx-mt-0 hx-group/code">
+&lt;div>&lt;div class="highlight">&lt;pre tabindex="0" class="chroma">&lt;code class="language-csharp" data-lang="csharp">&lt;span class="line">&lt;span class="cl">&lt;span class="c1">// Unsafe: never construct a shell command from tool input.&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="kt">var&lt;/span> &lt;span class="n">process&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="n">System&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Diagnostics&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Process&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Start&lt;/span>&lt;span class="p">(&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="s">&amp;#34;bash&amp;#34;&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="s">$&amp;#34;-c \&amp;#34;&lt;/span>&lt;span class="n">deploy&lt;/span> &lt;span class="p">{&lt;/span>&lt;span class="n">arguments&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">ServiceName&lt;/span>&lt;span class="p">}&lt;/span>&lt;span class="err">\&lt;/span>&lt;span class="s">&amp;#34;&amp;#34;&lt;/span>&lt;span class="p">);&lt;/span>&lt;/span>&lt;/span>&lt;/code>&lt;/pre>&lt;/div>&lt;/div>&lt;div class="hextra-code-copy-btn-container hx-opacity-0 hx-transition group-hover/code:hx-opacity-100 hx-flex hx-gap-1 hx-absolute hx-m-[11px] hx-right-0 hx-top-0">
+&lt;button
+class="hextra-code-copy-btn hx-group/copybtn hx-transition-all active:hx-opacity-50 hx-bg-primary-700/5 hx-border hx-border-black/5 hx-text-gray-600 hover:hx-text-gray-900 hx-rounded-md hx-p-1.5 dark:hx-bg-primary-300/10 dark:hx-border-white/10 dark:hx-text-gray-400 dark:hover:hx-text-gray-50"
+title="Copy code"
+>
+&lt;div class="copy-icon group-[.copied]/copybtn:hx-hidden hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;div class="success-icon hx-hidden group-[.copied]/copybtn:hx-block hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;/button>
+&lt;/div>
+&lt;/div>
+&lt;p>Prefer a typed SDK or direct API. If a process is genuinely necessary, select the executable in code, pass arguments separately, disallow shell execution, restrict the working directory, apply an execution timeout and run in a sandboxed identity:&lt;/p>
+&lt;div class="hextra-code-block hx-relative hx-mt-6 first:hx-mt-0 hx-group/code">
+&lt;div>&lt;div class="highlight">&lt;pre tabindex="0" class="chroma">&lt;code class="language-csharp" data-lang="csharp">&lt;span class="line">&lt;span class="cl">&lt;span class="k">using&lt;/span> &lt;span class="nn">System.Diagnostics&lt;/span>&lt;span class="p">;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="kt">var&lt;/span> &lt;span class="n">startInfo&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="k">new&lt;/span> &lt;span class="n">ProcessStartInfo&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="p">{&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">FileName&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="s">&amp;#34;/usr/local/bin/deploy-safe&amp;#34;&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">UseShellExecute&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="kc">false&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">RedirectStandardOutput&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="kc">true&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">RedirectStandardError&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="kc">true&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">WorkingDirectory&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="s">&amp;#34;/app/work&amp;#34;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="p">};&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n">startInfo&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">ArgumentList&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Add&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="s">&amp;#34;--service&amp;#34;&lt;/span>&lt;span class="p">);&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n">startInfo&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">ArgumentList&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Add&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="n">validatedServiceName&lt;/span>&lt;span class="p">);&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n">startInfo&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">ArgumentList&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Add&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="s">&amp;#34;--commit&amp;#34;&lt;/span>&lt;span class="p">);&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n">startInfo&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">ArgumentList&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Add&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="n">validatedCommitSha&lt;/span>&lt;span class="p">);&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="k">using&lt;/span> &lt;span class="nn">var&lt;/span> &lt;span class="n">process&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="n">Process&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Start&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="n">startInfo&lt;/span>&lt;span class="p">)&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">??&lt;/span> &lt;span class="k">throw&lt;/span> &lt;span class="k">new&lt;/span> &lt;span class="n">InvalidOperationException&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="s">&amp;#34;The deployment process could not start.&amp;#34;&lt;/span>&lt;span class="p">);&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="k">using&lt;/span> &lt;span class="nn">var&lt;/span> &lt;span class="n">timeout&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="k">new&lt;/span> &lt;span class="n">CancellationTokenSource&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="n">TimeSpan&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">FromMinutes&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="m">2&lt;/span>&lt;span class="p">));&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="k">await&lt;/span> &lt;span class="n">process&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">WaitForExitAsync&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="n">timeout&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Token&lt;/span>&lt;span class="p">);&lt;/span>&lt;/span>&lt;/span>&lt;/code>&lt;/pre>&lt;/div>&lt;/div>&lt;div class="hextra-code-copy-btn-container hx-opacity-0 hx-transition group-hover/code:hx-opacity-100 hx-flex hx-gap-1 hx-absolute hx-m-[11px] hx-right-0 hx-top-0">
+&lt;button
+class="hextra-code-copy-btn hx-group/copybtn hx-transition-all active:hx-opacity-50 hx-bg-primary-700/5 hx-border hx-border-black/5 hx-text-gray-600 hover:hx-text-gray-900 hx-rounded-md hx-p-1.5 dark:hx-bg-primary-300/10 dark:hx-border-white/10 dark:hx-text-gray-400 dark:hover:hx-text-gray-50"
+title="Copy code"
+>
+&lt;div class="copy-icon group-[.copied]/copybtn:hx-hidden hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;div class="success-icon hx-hidden group-[.copied]/copybtn:hx-block hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;/button>
+&lt;/div>
+&lt;/div>
+&lt;p>Separate arguments reduce command-injection risk, but they do not make an arbitrary executable safe. The called program still needs secure argument handling and a constrained runtime.&lt;/p>
+&lt;hr>
+&lt;h2>6. Prevent SSRF and constrain every outbound dependency&lt;span class="hx-absolute -hx-mt-20" id="6-prevent-ssrf-and-constrain-every-outbound-dependency">&lt;/span>
+&lt;a href="#6-prevent-ssrf-and-constrain-every-outbound-dependency" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h2>&lt;p>MCP tools frequently fetch URLs, call APIs or retrieve documents. That makes OWASP API7—server-side request forgery—especially relevant.&lt;/p>
+&lt;p>Never allow a model-supplied URI to determine an unrestricted outbound destination.&lt;/p>
+&lt;p>At minimum:&lt;/p>
+&lt;ul>
+&lt;li>allow only required schemes, normally HTTPS;&lt;/li>
+&lt;li>allow-list exact destinations or controlled suffixes;&lt;/li>
+&lt;li>resolve and reject loopback, link-local, private and otherwise prohibited addresses where public-only access is intended;&lt;/li>
+&lt;li>defend against redirects to disallowed destinations;&lt;/li>
+&lt;li>revalidate after DNS resolution where the threat model warrants it;&lt;/li>
+&lt;li>disable automatic redirects when you must inspect each hop;&lt;/li>
+&lt;li>apply outbound network controls as a second layer;&lt;/li>
+&lt;li>use dedicated typed &lt;code>HttpClient&lt;/code> instances; and&lt;/li>
+&lt;li>set connection, response and overall operation limits.&lt;/li>
+&lt;/ul>
+&lt;div class="hextra-code-block hx-relative hx-mt-6 first:hx-mt-0 hx-group/code">
+&lt;div>&lt;div class="highlight">&lt;pre tabindex="0" class="chroma">&lt;code class="language-csharp" data-lang="csharp">&lt;span class="line">&lt;span class="cl">&lt;span class="kd">public&lt;/span> &lt;span class="kd">sealed&lt;/span> &lt;span class="k">class&lt;/span> &lt;span class="nc">ApprovedEndpointPolicy&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="p">{&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="kd">private&lt;/span> &lt;span class="kd">static&lt;/span> &lt;span class="k">readonly&lt;/span> &lt;span class="n">HashSet&lt;/span>&lt;span class="p">&amp;lt;&lt;/span>&lt;span class="kt">string&lt;/span>&lt;span class="p">&amp;gt;&lt;/span> &lt;span class="n">ApprovedHosts&lt;/span> &lt;span class="p">=&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="k">new&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="n">StringComparer&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">OrdinalIgnoreCase&lt;/span>&lt;span class="p">)&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">{&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="s">&amp;#34;api.contoso.example&amp;#34;&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="s">&amp;#34;status.contoso.example&amp;#34;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">};&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="kd">public&lt;/span> &lt;span class="kd">static&lt;/span> &lt;span class="n">Uri&lt;/span> &lt;span class="n">Parse&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="kt">string&lt;/span> &lt;span class="k">value&lt;/span>&lt;span class="p">)&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">{&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="k">if&lt;/span> &lt;span class="p">(!&lt;/span>&lt;span class="n">Uri&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">TryCreate&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="k">value&lt;/span>&lt;span class="p">,&lt;/span> &lt;span class="n">UriKind&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Absolute&lt;/span>&lt;span class="p">,&lt;/span> &lt;span class="k">out&lt;/span> &lt;span class="kt">var&lt;/span> &lt;span class="n">uri&lt;/span>&lt;span class="p">)&lt;/span> &lt;span class="p">||&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">uri&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Scheme&lt;/span> &lt;span class="p">!=&lt;/span> &lt;span class="n">Uri&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">UriSchemeHttps&lt;/span> &lt;span class="p">||&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">!&lt;/span>&lt;span class="n">ApprovedHosts&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Contains&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="n">uri&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">IdnHost&lt;/span>&lt;span class="p">)&lt;/span> &lt;span class="p">||&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">!&lt;/span>&lt;span class="kt">string&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">IsNullOrEmpty&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="n">uri&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">UserInfo&lt;/span>&lt;span class="p">))&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">{&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="k">throw&lt;/span> &lt;span class="k">new&lt;/span> &lt;span class="n">ValidationException&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="s">&amp;#34;The destination is not approved.&amp;#34;&lt;/span>&lt;span class="p">);&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">}&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="k">return&lt;/span> &lt;span class="n">uri&lt;/span>&lt;span class="p">;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">}&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="p">}&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n">builder&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Services&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">AddHttpClient&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="s">&amp;#34;ApprovedApi&amp;#34;&lt;/span>&lt;span class="p">,&lt;/span> &lt;span class="n">client&lt;/span> &lt;span class="p">=&amp;gt;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="p">{&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">client&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Timeout&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="n">TimeSpan&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">FromSeconds&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="m">15&lt;/span>&lt;span class="p">);&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="p">})&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="p">.&lt;/span>&lt;span class="n">ConfigurePrimaryHttpMessageHandler&lt;/span>&lt;span class="p">(()&lt;/span> &lt;span class="p">=&amp;gt;&lt;/span> &lt;span class="k">new&lt;/span> &lt;span class="n">SocketsHttpHandler&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="p">{&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">AllowAutoRedirect&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="kc">false&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">ConnectTimeout&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="n">TimeSpan&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">FromSeconds&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="m">5&lt;/span>&lt;span class="p">),&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">MaxConnectionsPerServer&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="m">20&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">PooledConnectionLifetime&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="n">TimeSpan&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">FromMinutes&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="m">5&lt;/span>&lt;span class="p">)&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="p">});&lt;/span>&lt;/span>&lt;/span>&lt;/code>&lt;/pre>&lt;/div>&lt;/div>&lt;div class="hextra-code-copy-btn-container hx-opacity-0 hx-transition group-hover/code:hx-opacity-100 hx-flex hx-gap-1 hx-absolute hx-m-[11px] hx-right-0 hx-top-0">
+&lt;button
+class="hextra-code-copy-btn hx-group/copybtn hx-transition-all active:hx-opacity-50 hx-bg-primary-700/5 hx-border hx-border-black/5 hx-text-gray-600 hover:hx-text-gray-900 hx-rounded-md hx-p-1.5 dark:hx-bg-primary-300/10 dark:hx-border-white/10 dark:hx-text-gray-400 dark:hover:hx-text-gray-50"
+title="Copy code"
+>
+&lt;div class="copy-icon group-[.copied]/copybtn:hx-hidden hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;div class="success-icon hx-hidden group-[.copied]/copybtn:hx-block hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;/button>
+&lt;/div>
+&lt;/div>
+&lt;p>Application validation and network egress policy should reinforce each other. Either can fail; requiring an attacker to defeat both is the point.&lt;/p>
+&lt;hr>
+&lt;h2>7. Separate model content from executable policy&lt;span class="hx-absolute -hx-mt-20" id="7-separate-model-content-from-executable-policy">&lt;/span>
+&lt;a href="#7-separate-model-content-from-executable-policy" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h2>&lt;p>Prompt injection is not solved by telling a model to ignore prompt injection.&lt;/p>
+&lt;p>Treat all of the following as potentially hostile:&lt;/p>
+&lt;ul>
+&lt;li>user prompts;&lt;/li>
+&lt;li>retrieved documents;&lt;/li>
+&lt;li>web pages;&lt;/li>
+&lt;li>issue descriptions;&lt;/li>
+&lt;li>source-code comments;&lt;/li>
+&lt;li>emails;&lt;/li>
+&lt;li>tool descriptions from an untrusted server;&lt;/li>
+&lt;li>tool results;&lt;/li>
+&lt;li>OCR output; and&lt;/li>
+&lt;li>persistent memory.&lt;/li>
+&lt;/ul>
+&lt;p>Natural-language content must not be able to:&lt;/p>
+&lt;ul>
+&lt;li>grant a scope;&lt;/li>
+&lt;li>bypass an approval;&lt;/li>
+&lt;li>select an unrestricted credential;&lt;/li>
+&lt;li>change a tenant boundary;&lt;/li>
+&lt;li>disable audit;&lt;/li>
+&lt;li>alter an allow-list; or&lt;/li>
+&lt;li>convert a read operation into a write.&lt;/li>
+&lt;/ul>
+&lt;p>The model may recommend. The server must verify.&lt;/p>
+&lt;p>For high-impact actions, use a two-stage design:&lt;/p>
+&lt;ol>
+&lt;li>&lt;strong>prepare&lt;/strong> a structured action plan containing the exact target, effect and risk;&lt;/li>
+&lt;li>&lt;strong>authorize and approve&lt;/strong> that plan using deterministic policy and, where required, a human;&lt;/li>
+&lt;li>&lt;strong>execute&lt;/strong> using a short-lived capability bound to the approved plan; and&lt;/li>
+&lt;li>&lt;strong>record&lt;/strong> the result with the plan and decision evidence.&lt;/li>
+&lt;/ol>
+&lt;p>An approval must show the actual effect—not merely the model’s friendly summary. “Update the environment” is poor consent. “Replace container image digest X with digest Y in production subscription Z” is meaningful consent.&lt;/p>
+&lt;hr>
+&lt;h2>8. Isolate sessions, tenants and context&lt;span class="hx-absolute -hx-mt-20" id="8-isolate-sessions-tenants-and-context">&lt;/span>
+&lt;a href="#8-isolate-sessions-tenants-and-context" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h2>&lt;p>Session state is a security boundary.&lt;/p>
+&lt;p>The MCP security guidance identifies session hijacking and impersonation risks. The OWASP MCP beta list separately calls out context injection and over-sharing. A remote multi-user server must prevent one principal’s state, results or authorizations from becoming visible to another.&lt;/p>
+&lt;p>Minimum controls:&lt;/p>
+&lt;ul>
+&lt;li>bind session state to the authenticated subject and authorized client;&lt;/li>
+&lt;li>use cryptographically random identifiers when the stable protocol version requires sessions;&lt;/li>
+&lt;li>never treat possession of a session identifier as authentication;&lt;/li>
+&lt;li>do not place sensitive data inside an identifier;&lt;/li>
+&lt;li>expire idle and absolute session lifetimes;&lt;/li>
+&lt;li>prevent session fixation and reuse across principals;&lt;/li>
+&lt;li>partition caches by tenant, subject and authorization context;&lt;/li>
+&lt;li>cancel or invalidate sessions after material authorization change; and&lt;/li>
+&lt;li>avoid server-side session state when a stateless design is sufficient.&lt;/li>
+&lt;/ul>
+&lt;p>The server must also minimise tool output. A model rarely needs the entire downstream object.&lt;/p>
+&lt;p>Return:&lt;/p>
+&lt;ul>
+&lt;li>the fields required for the task;&lt;/li>
+&lt;li>an explicit classification where useful;&lt;/li>
+&lt;li>stable opaque references instead of secret values;&lt;/li>
+&lt;li>bounded result sets; and&lt;/li>
+&lt;li>summaries derived by deterministic code when possible.&lt;/li>
+&lt;/ul>
+&lt;p>Do not return:&lt;/p>
+&lt;ul>
+&lt;li>bearer tokens;&lt;/li>
+&lt;li>connection strings;&lt;/li>
+&lt;li>raw secrets;&lt;/li>
+&lt;li>unnecessary personal data;&lt;/li>
+&lt;li>internal stack traces;&lt;/li>
+&lt;li>full database records when three properties are enough; or&lt;/li>
+&lt;li>authorization metadata that helps an attacker map privilege boundaries.&lt;/li>
+&lt;/ul>
+&lt;hr>
+&lt;h2>9. Control resource consumption, concurrency and cost&lt;span class="hx-absolute -hx-mt-20" id="9-control-resource-consumption-concurrency-and-cost">&lt;/span>
+&lt;a href="#9-control-resource-consumption-concurrency-and-cost" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h2>&lt;p>An authenticated agent can still accidentally—or deliberately—create a denial of service or a very expensive afternoon.&lt;/p>
+&lt;p>OWASP API4 covers unrestricted resource consumption. MCP increases the concern because one user request may cause multiple model turns, tool calls, downstream API operations and streams.&lt;/p>
+&lt;p>Apply limits at several levels:&lt;/p>
+&lt;ul>
+&lt;li>requests per client and subject;&lt;/li>
+&lt;li>concurrent requests per subject;&lt;/li>
+&lt;li>concurrent tool executions;&lt;/li>
+&lt;li>calls per tool;&lt;/li>
+&lt;li>request-body size;&lt;/li>
+&lt;li>arguments and collection size;&lt;/li>
+&lt;li>maximum result size;&lt;/li>
+&lt;li>stream duration and idle time;&lt;/li>
+&lt;li>downstream retries;&lt;/li>
+&lt;li>total work per user request;&lt;/li>
+&lt;li>expensive business operations; and&lt;/li>
+&lt;li>daily or hourly cost budgets where a tool incurs money.&lt;/li>
+&lt;/ul>
+&lt;p>ASP.NET Core provides built-in &lt;a href="https://learn.microsoft.com/en-us/aspnet/core/performance/rate-limit?view=aspnetcore-10.0" target="_blank" rel="noopener">rate-limiting middleware&lt;/a>:&lt;/p>
+&lt;div class="hextra-code-block hx-relative hx-mt-6 first:hx-mt-0 hx-group/code">
+&lt;div>&lt;div class="highlight">&lt;pre tabindex="0" class="chroma">&lt;code class="language-csharp" data-lang="csharp">&lt;span class="line">&lt;span class="cl">&lt;span class="k">using&lt;/span> &lt;span class="nn">System.Threading.RateLimiting&lt;/span>&lt;span class="p">;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n">builder&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Services&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">AddRateLimiter&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="n">options&lt;/span> &lt;span class="p">=&amp;gt;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="p">{&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">options&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">RejectionStatusCode&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="n">StatusCodes&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Status429TooManyRequests&lt;/span>&lt;span class="p">;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">options&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">GlobalLimiter&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="n">PartitionedRateLimiter&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Create&lt;/span>&lt;span class="p">&amp;lt;&lt;/span>&lt;span class="n">HttpContext&lt;/span>&lt;span class="p">,&lt;/span> &lt;span class="kt">string&lt;/span>&lt;span class="p">&amp;gt;(&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">context&lt;/span> &lt;span class="p">=&amp;gt;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">{&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="kt">var&lt;/span> &lt;span class="n">subject&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="n">context&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">User&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">FindFirst&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="s">&amp;#34;sub&amp;#34;&lt;/span>&lt;span class="p">)?.&lt;/span>&lt;span class="n">Value&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">??&lt;/span> &lt;span class="n">context&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Connection&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">RemoteIpAddress&lt;/span>&lt;span class="p">?.&lt;/span>&lt;span class="n">ToString&lt;/span>&lt;span class="p">()&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">??&lt;/span> &lt;span class="s">&amp;#34;anonymous&amp;#34;&lt;/span>&lt;span class="p">;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="k">return&lt;/span> &lt;span class="n">RateLimitPartition&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">GetTokenBucketLimiter&lt;/span>&lt;span class="p">(&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">subject&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">_&lt;/span> &lt;span class="p">=&amp;gt;&lt;/span> &lt;span class="k">new&lt;/span> &lt;span class="n">TokenBucketRateLimiterOptions&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">{&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">TokenLimit&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="m">30&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">TokensPerPeriod&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="m">10&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">ReplenishmentPeriod&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="n">TimeSpan&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">FromSeconds&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="m">10&lt;/span>&lt;span class="p">),&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">QueueLimit&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="m">0&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">AutoReplenishment&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="kc">true&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">});&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">});&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="p">});&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n">app&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">UseRateLimiter&lt;/span>&lt;span class="p">();&lt;/span>&lt;/span>&lt;/span>&lt;/code>&lt;/pre>&lt;/div>&lt;/div>&lt;div class="hextra-code-copy-btn-container hx-opacity-0 hx-transition group-hover/code:hx-opacity-100 hx-flex hx-gap-1 hx-absolute hx-m-[11px] hx-right-0 hx-top-0">
+&lt;button
+class="hextra-code-copy-btn hx-group/copybtn hx-transition-all active:hx-opacity-50 hx-bg-primary-700/5 hx-border hx-border-black/5 hx-text-gray-600 hover:hx-text-gray-900 hx-rounded-md hx-p-1.5 dark:hx-bg-primary-300/10 dark:hx-border-white/10 dark:hx-text-gray-400 dark:hover:hx-text-gray-50"
+title="Copy code"
+>
+&lt;div class="copy-icon group-[.copied]/copybtn:hx-hidden hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;div class="success-icon hx-hidden group-[.copied]/copybtn:hx-block hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;/button>
+&lt;/div>
+&lt;/div>
+&lt;p>Rate limiting must follow successful identity establishment if it partitions on authenticated claims. Edge limits should also apply before authentication to blunt connection floods and credential attacks.&lt;/p>
+&lt;p>Retries require special care. Retrying a timed-out read may be harmless. Retrying a tool that creates a user, sends money or starts a deployment can duplicate the action. Use idempotency keys and operation records for side-effecting calls.&lt;/p>
+&lt;hr>
+&lt;h2>10. Produce security audit evidence without creating a new data leak&lt;span class="hx-absolute -hx-mt-20" id="10-produce-security-audit-evidence-without-creating-a-new-data-leak">&lt;/span>
+&lt;a href="#10-produce-security-audit-evidence-without-creating-a-new-data-leak" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h2>&lt;p>Operational logs answer “is it working?” Security audit answers:&lt;/p>
+&lt;ul>
+&lt;li>who requested the action?&lt;/li>
+&lt;li>through which client?&lt;/li>
+&lt;li>which tool and version was selected?&lt;/li>
+&lt;li>which target was affected?&lt;/li>
+&lt;li>what policy decision was made?&lt;/li>
+&lt;li>was approval required and who approved it?&lt;/li>
+&lt;li>what happened?&lt;/li>
+&lt;li>which correlated downstream operation proves the result?&lt;/li>
+&lt;/ul>
+&lt;p>Record at minimum:&lt;/p>
+&lt;ul>
+&lt;li>timestamp in UTC;&lt;/li>
+&lt;li>trace and correlation identifiers;&lt;/li>
+&lt;li>authenticated subject and client identifiers;&lt;/li>
+&lt;li>tenant or security partition;&lt;/li>
+&lt;li>tool name and tool-definition version;&lt;/li>
+&lt;li>normalized target identifiers;&lt;/li>
+&lt;li>authorization decision and applicable policy;&lt;/li>
+&lt;li>approval identifier for sensitive operations;&lt;/li>
+&lt;li>result category and duration;&lt;/li>
+&lt;li>downstream correlation identifier; and&lt;/li>
+&lt;li>deployment version of the server.&lt;/li>
+&lt;/ul>
+&lt;p>Do not record:&lt;/p>
+&lt;ul>
+&lt;li>access or refresh tokens;&lt;/li>
+&lt;li>secrets;&lt;/li>
+&lt;li>authorization headers;&lt;/li>
+&lt;li>entire prompts by default;&lt;/li>
+&lt;li>entire tool inputs or outputs by default;&lt;/li>
+&lt;li>sensitive document content; or&lt;/li>
+&lt;li>personal data without an explicit purpose and retention rule.&lt;/li>
+&lt;/ul>
+&lt;div class="hextra-code-block hx-relative hx-mt-6 first:hx-mt-0 hx-group/code">
+&lt;div>&lt;div class="highlight">&lt;pre tabindex="0" class="chroma">&lt;code class="language-csharp" data-lang="csharp">&lt;span class="line">&lt;span class="cl">&lt;span class="kd">public&lt;/span> &lt;span class="kd">sealed&lt;/span> &lt;span class="k">record&lt;/span> &lt;span class="nc">ToolAuditEvent&lt;/span>&lt;span class="p">(&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">DateTimeOffset&lt;/span> &lt;span class="n">OccurredAt&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="kt">string&lt;/span> &lt;span class="n">TraceId&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="kt">string&lt;/span> &lt;span class="n">SubjectId&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="kt">string&lt;/span> &lt;span class="n">ClientId&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="kt">string&lt;/span> &lt;span class="n">TenantId&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="kt">string&lt;/span> &lt;span class="n">ToolName&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="kt">string&lt;/span> &lt;span class="n">ToolVersion&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="kt">string&lt;/span> &lt;span class="n">TargetReference&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="kt">string&lt;/span> &lt;span class="n">AuthorizationDecision&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="kt">string&lt;/span> &lt;span class="n">Outcome&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="kt">long&lt;/span> &lt;span class="n">DurationMilliseconds&lt;/span>&lt;span class="p">);&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n">logger&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">LogInformation&lt;/span>&lt;span class="p">(&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="s">&amp;#34;MCP tool audit {@AuditEvent}&amp;#34;&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="k">new&lt;/span> &lt;span class="n">ToolAuditEvent&lt;/span>&lt;span class="p">(&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">DateTimeOffset&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">UtcNow&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">System&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Diagnostics&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Activity&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Current&lt;/span>&lt;span class="p">?.&lt;/span>&lt;span class="n">TraceId&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">ToString&lt;/span>&lt;span class="p">()&lt;/span> &lt;span class="p">??&lt;/span> &lt;span class="s">&amp;#34;none&amp;#34;&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">subjectId&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">clientId&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">tenantId&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">toolName&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">toolVersion&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">opaqueTargetReference&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="s">&amp;#34;Allowed&amp;#34;&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">outcome&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">durationMilliseconds&lt;/span>&lt;span class="p">));&lt;/span>&lt;/span>&lt;/span>&lt;/code>&lt;/pre>&lt;/div>&lt;/div>&lt;div class="hextra-code-copy-btn-container hx-opacity-0 hx-transition group-hover/code:hx-opacity-100 hx-flex hx-gap-1 hx-absolute hx-m-[11px] hx-right-0 hx-top-0">
+&lt;button
+class="hextra-code-copy-btn hx-group/copybtn hx-transition-all active:hx-opacity-50 hx-bg-primary-700/5 hx-border hx-border-black/5 hx-text-gray-600 hover:hx-text-gray-900 hx-rounded-md hx-p-1.5 dark:hx-bg-primary-300/10 dark:hx-border-white/10 dark:hx-text-gray-400 dark:hover:hx-text-gray-50"
+title="Copy code"
+>
+&lt;div class="copy-icon group-[.copied]/copybtn:hx-hidden hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;div class="success-icon hx-hidden group-[.copied]/copybtn:hx-block hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;/button>
+&lt;/div>
+&lt;/div>
+&lt;p>Use structured logging and centralize the evidence in a destination where application operators cannot quietly rewrite it. Define alert rules for:&lt;/p>
+&lt;ul>
+&lt;li>repeated authorization failures;&lt;/li>
+&lt;li>new or changed tool metadata;&lt;/li>
+&lt;li>unusual tool sequences;&lt;/li>
+&lt;li>denied origin or host values;&lt;/li>
+&lt;li>use outside expected tenants or hours;&lt;/li>
+&lt;li>sudden growth in output volume;&lt;/li>
+&lt;li>high-impact tool calls without expected approvals; and&lt;/li>
+&lt;li>secret-detection events.&lt;/li>
+&lt;/ul>
+&lt;p>.NET 10 adds built-in authentication and authorization metrics, but metrics do not replace action audit. A counter can show that authorization failures increased; it cannot prove who changed production.&lt;/p>
+&lt;hr>
+&lt;h2>11. Secure the software and tool supply chain&lt;span class="hx-absolute -hx-mt-20" id="11-secure-the-software-and-tool-supply-chain">&lt;/span>
+&lt;a href="#11-secure-the-software-and-tool-supply-chain" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h2>&lt;p>The MCP server’s trusted computing base includes:&lt;/p>
+&lt;ul>
+&lt;li>NuGet packages;&lt;/li>
+&lt;li>the MCP SDK;&lt;/li>
+&lt;li>container base images;&lt;/li>
+&lt;li>tool registration code;&lt;/li>
+&lt;li>tool descriptions and schemas;&lt;/li>
+&lt;li>build tasks;&lt;/li>
+&lt;li>deployment templates;&lt;/li>
+&lt;li>model-facing instructions; and&lt;/li>
+&lt;li>downstream service contracts.&lt;/li>
+&lt;/ul>
+&lt;p>A change to a tool description can alter model selection even when the implementation is unchanged. Treat tool metadata as executable-adjacent security-sensitive code:&lt;/p>
+&lt;ul>
+&lt;li>version it;&lt;/li>
+&lt;li>review it;&lt;/li>
+&lt;li>test it;&lt;/li>
+&lt;li>sign release artifacts;&lt;/li>
+&lt;li>record its digest or version in audit;&lt;/li>
+&lt;li>monitor unexpected runtime changes; and&lt;/li>
+&lt;li>do not load tool definitions from untrusted mutable sources.&lt;/li>
+&lt;/ul>
+&lt;p>For .NET dependencies:&lt;/p>
+&lt;ul>
+&lt;li>use Central Package Management where appropriate;&lt;/li>
+&lt;li>commit dependency lock files for reproducible applications;&lt;/li>
+&lt;li>use trusted package sources and package-source mapping;&lt;/li>
+&lt;li>fail builds on material NuGet audit findings;&lt;/li>
+&lt;li>inspect transitive dependencies;&lt;/li>
+&lt;li>generate an SBOM;&lt;/li>
+&lt;li>scan the final image, not only the project file;&lt;/li>
+&lt;li>pin deployment images by digest; and&lt;/li>
+&lt;li>patch supported .NET and container versions promptly.&lt;/li>
+&lt;/ul>
+&lt;p>&lt;code>dotnet restore&lt;/code> has included &lt;a href="https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-restore" target="_blank" rel="noopener">NuGet security auditing since .NET 8&lt;/a>. For .NET 10 projects, transitive auditing is enabled by default through &lt;code>NuGetAuditMode=all&lt;/code>. The minimum pipeline should make the chosen severity threshold explicit rather than relying on developer workstation defaults.&lt;/p>
+&lt;div class="hextra-code-block hx-relative hx-mt-6 first:hx-mt-0 hx-group/code">
+&lt;div>&lt;div class="highlight">&lt;pre tabindex="0" class="chroma">&lt;code class="language-xml" data-lang="xml">&lt;span class="line">&lt;span class="cl">&lt;span class="nt">&amp;lt;Project&amp;gt;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="nt">&amp;lt;PropertyGroup&amp;gt;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="nt">&amp;lt;ManagePackageVersionsCentrally&amp;gt;&lt;/span>true&lt;span class="nt">&amp;lt;/ManagePackageVersionsCentrally&amp;gt;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="nt">&amp;lt;RestorePackagesWithLockFile&amp;gt;&lt;/span>true&lt;span class="nt">&amp;lt;/RestorePackagesWithLockFile&amp;gt;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="nt">&amp;lt;NuGetAudit&amp;gt;&lt;/span>true&lt;span class="nt">&amp;lt;/NuGetAudit&amp;gt;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="nt">&amp;lt;NuGetAuditMode&amp;gt;&lt;/span>all&lt;span class="nt">&amp;lt;/NuGetAuditMode&amp;gt;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="nt">&amp;lt;NuGetAuditLevel&amp;gt;&lt;/span>moderate&lt;span class="nt">&amp;lt;/NuGetAuditLevel&amp;gt;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="nt">&amp;lt;WarningsAsErrors&amp;gt;&lt;/span>$(WarningsAsErrors);NU1902;NU1903;NU1904&lt;span class="nt">&amp;lt;/WarningsAsErrors&amp;gt;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="nt">&amp;lt;/PropertyGroup&amp;gt;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="nt">&amp;lt;/Project&amp;gt;&lt;/span>&lt;/span>&lt;/span>&lt;/code>&lt;/pre>&lt;/div>&lt;/div>&lt;div class="hextra-code-copy-btn-container hx-opacity-0 hx-transition group-hover/code:hx-opacity-100 hx-flex hx-gap-1 hx-absolute hx-m-[11px] hx-right-0 hx-top-0">
+&lt;button
+class="hextra-code-copy-btn hx-group/copybtn hx-transition-all active:hx-opacity-50 hx-bg-primary-700/5 hx-border hx-border-black/5 hx-text-gray-600 hover:hx-text-gray-900 hx-rounded-md hx-p-1.5 dark:hx-bg-primary-300/10 dark:hx-border-white/10 dark:hx-text-gray-400 dark:hover:hx-text-gray-50"
+title="Copy code"
+>
+&lt;div class="copy-icon group-[.copied]/copybtn:hx-hidden hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;div class="success-icon hx-hidden group-[.copied]/copybtn:hx-block hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;/button>
+&lt;/div>
+&lt;/div>
+&lt;p>Low-severity findings still require visibility and triage; the sample establishes a minimum blocking threshold, not permission to ignore everything below it.&lt;/p>
+&lt;hr>
+&lt;h2>12. Harden deployment, secrets and network boundaries&lt;span class="hx-absolute -hx-mt-20" id="12-harden-deployment-secrets-and-network-boundaries">&lt;/span>
+&lt;a href="#12-harden-deployment-secrets-and-network-boundaries" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h2>&lt;p>Application controls should assume the platform may receive malicious input. Platform controls should assume the application may contain a defect.&lt;/p>
+&lt;p>For Azure Container Apps, the minimum hardened posture should include:&lt;/p>
+&lt;ul>
+&lt;li>a supported, minimal, non-root container image;&lt;/li>
+&lt;li>read-only filesystem where compatible with the SDK and application;&lt;/li>
+&lt;li>explicit CPU, memory and replica bounds;&lt;/li>
+&lt;li>health and readiness probes that reveal no sensitive state;&lt;/li>
+&lt;li>managed identity rather than stored Azure credentials;&lt;/li>
+&lt;li>least-privilege Azure RBAC and data-plane roles;&lt;/li>
+&lt;li>managed-identity pull from Azure Container Registry;&lt;/li>
+&lt;li>internal ingress where public access is unnecessary;&lt;/li>
+&lt;li>a gateway or API-management boundary for public enterprise access;&lt;/li>
+&lt;li>restricted outbound connectivity;&lt;/li>
+&lt;li>private endpoints for sensitive dependencies where justified;&lt;/li>
+&lt;li>centralized logs and alerts;&lt;/li>
+&lt;li>separate identities and environments for development and production; and&lt;/li>
+&lt;li>immutable deployment from a verified image digest.&lt;/li>
+&lt;/ul>
+&lt;p>&lt;a href="https://learn.microsoft.com/en-us/azure/container-apps/networking" target="_blank" rel="noopener">Azure Container Apps networking guidance&lt;/a> recommends an internal workload-profile environment as one way to secure ingress and egress. Azure also supports &lt;a href="https://learn.microsoft.com/en-us/azure/container-apps/containers" target="_blank" rel="noopener">managed identity for pulling images from ACR&lt;/a>, avoiding registry passwords.&lt;/p>
+&lt;h3>Bicep: representative Container App hardening&lt;span class="hx-absolute -hx-mt-20" id="bicep-representative-container-app-hardening">&lt;/span>
+&lt;a href="#bicep-representative-container-app-hardening" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h3>&lt;div class="hextra-code-block hx-relative hx-mt-6 first:hx-mt-0 hx-group/code">
+&lt;div>&lt;div class="highlight">&lt;pre tabindex="0" class="chroma">&lt;code class="language-bicep" data-lang="bicep">&lt;span class="line">&lt;span class="cl">&lt;span class="kd">param&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="nv">location&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="nv">string&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="p">=&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="nf">resourceGroup&lt;/span>&lt;span class="p">().&lt;/span>&lt;span class="nv">location&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w">&lt;/span>&lt;span class="kd">param&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="nv">environmentName&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="nv">string&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w">&lt;/span>&lt;span class="kd">param&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="nv">containerAppName&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="nv">string&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w">&lt;/span>&lt;span class="kd">param&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="nv">userAssignedIdentityId&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="nv">string&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w">&lt;/span>&lt;span class="kd">param&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="nv">imageWithDigest&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="nv">string&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w">&lt;/span>&lt;span class="kd">resource&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="nv">environment&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="s">&amp;#39;Microsoft.App/managedEnvironments@2025-01-01&amp;#39;&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="kd">existing&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="p">=&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="p">{&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nv">name&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="nv">environmentName&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w">&lt;/span>&lt;span class="p">}&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w">&lt;/span>&lt;span class="kd">resource&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="nv">identity&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="s">&amp;#39;Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31&amp;#39;&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="kd">existing&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="p">=&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="p">{&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nv">scope&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="nf">resourceGroup&lt;/span>&lt;span class="p">()&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nv">name&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="nf">last&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="nf">split&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="nv">userAssignedIdentityId&lt;/span>&lt;span class="p">,&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="s">&amp;#39;/&amp;#39;&lt;/span>&lt;span class="p">))&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w">&lt;/span>&lt;span class="p">}&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w">&lt;/span>&lt;span class="kd">resource&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="nv">app&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="s">&amp;#39;Microsoft.App/containerApps@2025-01-01&amp;#39;&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="p">=&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="p">{&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nv">name&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="nv">containerAppName&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nv">location&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="nv">location&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nv">identity&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="p">{&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="kd">type&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="s">&amp;#39;UserAssigned&amp;#39;&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nv">userAssignedIdentities&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="p">{&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="s">&amp;#39;&lt;/span>&lt;span class="si">${&lt;/span>&lt;span class="nv">identity&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="nv">id&lt;/span>&lt;span class="si">}&lt;/span>&lt;span class="s">&amp;#39;&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="p">{}&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="p">}&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="p">}&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nv">properties&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="p">{&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nv">managedEnvironmentId&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="nv">environment&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="nv">id&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nv">configuration&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="p">{&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nv">activeRevisionsMode&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="s">&amp;#39;Single&amp;#39;&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nv">ingress&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="p">{&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nv">external&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="kc">false&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nv">targetPort&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="nv">8080&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nv">transport&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="s">&amp;#39;http&amp;#39;&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nv">allowInsecure&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="kc">false&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="p">}&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nv">registries&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="p">[&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="p">{&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nv">server&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="nf">split&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="nv">imageWithDigest&lt;/span>&lt;span class="p">,&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="s">&amp;#39;/&amp;#39;&lt;/span>&lt;span class="p">)[&lt;/span>&lt;span class="nv">0&lt;/span>&lt;span class="p">]&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nv">identity&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="nv">identity&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="nv">id&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="p">}&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="p">]&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="p">}&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nv">template&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="p">{&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nv">containers&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="p">[&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="p">{&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nv">name&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="s">&amp;#39;mcp-server&amp;#39;&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nv">image&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="nv">imageWithDigest&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nv">resources&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="p">{&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nv">cpu&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="nf">json&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="s">&amp;#39;0.5&amp;#39;&lt;/span>&lt;span class="p">)&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nv">memory&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="s">&amp;#39;1Gi&amp;#39;&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="p">}&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nv">probes&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="p">[&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="p">{&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="kd">type&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="s">&amp;#39;Liveness&amp;#39;&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nv">httpGet&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="p">{&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nv">path&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="s">&amp;#39;/health/live&amp;#39;&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nv">port&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="nv">8080&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="p">}&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nv">initialDelaySeconds&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="nv">10&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nv">periodSeconds&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="nv">30&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="p">}&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="p">{&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="kd">type&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="s">&amp;#39;Readiness&amp;#39;&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nv">httpGet&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="p">{&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nv">path&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="s">&amp;#39;/health/ready&amp;#39;&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nv">port&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="nv">8080&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="p">}&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nv">initialDelaySeconds&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="nv">5&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nv">periodSeconds&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="nv">10&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="p">}&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="p">]&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="p">}&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="p">]&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nv">scale&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="p">{&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nv">minReplicas&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="nv">1&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="nv">maxReplicas&lt;/span>&lt;span class="p">:&lt;/span>&lt;span class="w"> &lt;/span>&lt;span class="nv">5&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="p">}&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="p">}&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w"> &lt;/span>&lt;span class="p">}&lt;/span>&lt;span class="w">
+&lt;/span>&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="w">&lt;/span>&lt;span class="p">}&lt;/span>&lt;/span>&lt;/span>&lt;/code>&lt;/pre>&lt;/div>&lt;/div>&lt;div class="hextra-code-copy-btn-container hx-opacity-0 hx-transition group-hover/code:hx-opacity-100 hx-flex hx-gap-1 hx-absolute hx-m-[11px] hx-right-0 hx-top-0">
+&lt;button
+class="hextra-code-copy-btn hx-group/copybtn hx-transition-all active:hx-opacity-50 hx-bg-primary-700/5 hx-border hx-border-black/5 hx-text-gray-600 hover:hx-text-gray-900 hx-rounded-md hx-p-1.5 dark:hx-bg-primary-300/10 dark:hx-border-white/10 dark:hx-text-gray-400 dark:hover:hx-text-gray-50"
+title="Copy code"
+>
+&lt;div class="copy-icon group-[.copied]/copybtn:hx-hidden hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;div class="success-icon hx-hidden group-[.copied]/copybtn:hx-block hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;/button>
+&lt;/div>
+&lt;/div>
+&lt;h3>Terraform: the equivalent security intent&lt;span class="hx-absolute -hx-mt-20" id="terraform-the-equivalent-security-intent">&lt;/span>
+&lt;a href="#terraform-the-equivalent-security-intent" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h3>&lt;div class="hextra-code-block hx-relative hx-mt-6 first:hx-mt-0 hx-group/code">
+&lt;div>&lt;div class="highlight">&lt;pre tabindex="0" class="chroma">&lt;code class="language-hcl" data-lang="hcl">&lt;span class="line">&lt;span class="cl">&lt;span class="k">variable&lt;/span> &lt;span class="s2">&amp;#34;container_app_name&amp;#34;&lt;/span> {
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n"> type&lt;/span> &lt;span class="o">=&lt;/span> &lt;span class="k">string&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">}
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="k">variable&lt;/span> &lt;span class="s2">&amp;#34;resource_group_name&amp;#34;&lt;/span> {
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n"> type&lt;/span> &lt;span class="o">=&lt;/span> &lt;span class="k">string&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">}
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="k">variable&lt;/span> &lt;span class="s2">&amp;#34;container_app_environment_id&amp;#34;&lt;/span> {
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n"> type&lt;/span> &lt;span class="o">=&lt;/span> &lt;span class="k">string&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">}
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="k">variable&lt;/span> &lt;span class="s2">&amp;#34;user_assigned_identity_id&amp;#34;&lt;/span> {
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n"> type&lt;/span> &lt;span class="o">=&lt;/span> &lt;span class="k">string&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">}
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="k">variable&lt;/span> &lt;span class="s2">&amp;#34;registry_server&amp;#34;&lt;/span> {
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n"> type&lt;/span> &lt;span class="o">=&lt;/span> &lt;span class="k">string&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">}
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="k">variable&lt;/span> &lt;span class="s2">&amp;#34;image_with_digest&amp;#34;&lt;/span> {
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n"> type&lt;/span> &lt;span class="o">=&lt;/span> &lt;span class="k">string&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="k">validation&lt;/span> {
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n"> condition&lt;/span> &lt;span class="o">=&lt;/span> &lt;span class="k">can&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="k">regex&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="s2">&amp;#34;@sha256:[0-9a-f]{64}$&amp;#34;&lt;/span>&lt;span class="p">,&lt;/span> &lt;span class="k">var&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="k">image_with_digest&lt;/span>&lt;span class="p">))&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n"> error_message&lt;/span> &lt;span class="o">=&lt;/span> &lt;span class="s2">&amp;#34;The image must be pinned by SHA-256 digest.&amp;#34;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> }
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">}
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="k">resource&lt;/span> &lt;span class="s2">&amp;#34;azurerm_container_app&amp;#34; &amp;#34;mcp&amp;#34;&lt;/span> {
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n"> name&lt;/span> &lt;span class="o">=&lt;/span> &lt;span class="k">var&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="k">container_app_name&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n"> resource_group_name&lt;/span> &lt;span class="o">=&lt;/span> &lt;span class="k">var&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="k">resource_group_name&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n"> container_app_environment_id&lt;/span> &lt;span class="o">=&lt;/span> &lt;span class="k">var&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="k">container_app_environment_id&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n"> revision_mode&lt;/span> &lt;span class="o">=&lt;/span> &lt;span class="s2">&amp;#34;Single&amp;#34;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="k">identity&lt;/span> {
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n"> type&lt;/span> &lt;span class="o">=&lt;/span> &lt;span class="s2">&amp;#34;UserAssigned&amp;#34;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n"> identity_ids&lt;/span> &lt;span class="o">=&lt;/span> &lt;span class="p">[&lt;/span>&lt;span class="k">var&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="k">user_assigned_identity_id&lt;/span>&lt;span class="p">]&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> }
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="k">registry&lt;/span> {
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n"> server&lt;/span> &lt;span class="o">=&lt;/span> &lt;span class="k">var&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="k">registry_server&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n"> identity&lt;/span> &lt;span class="o">=&lt;/span> &lt;span class="k">var&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="k">user_assigned_identity_id&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> }
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="k">ingress&lt;/span> {
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n"> external_enabled&lt;/span> &lt;span class="o">=&lt;/span> &lt;span class="kt">false&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n"> target_port&lt;/span> &lt;span class="o">=&lt;/span> &lt;span class="m">8080&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n"> transport&lt;/span> &lt;span class="o">=&lt;/span> &lt;span class="s2">&amp;#34;http&amp;#34;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="k">traffic_weight&lt;/span> {
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n"> latest_revision&lt;/span> &lt;span class="o">=&lt;/span> &lt;span class="kt">true&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n"> percentage&lt;/span> &lt;span class="o">=&lt;/span> &lt;span class="m">100&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> }
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> }
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="k">template&lt;/span> {
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n"> min_replicas&lt;/span> &lt;span class="o">=&lt;/span> &lt;span class="m">1&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n"> max_replicas&lt;/span> &lt;span class="o">=&lt;/span> &lt;span class="m">5&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="k">container&lt;/span> {
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n"> name&lt;/span> &lt;span class="o">=&lt;/span> &lt;span class="s2">&amp;#34;mcp-server&amp;#34;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n"> image&lt;/span> &lt;span class="o">=&lt;/span> &lt;span class="k">var&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="k">image_with_digest&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n"> cpu&lt;/span> &lt;span class="o">=&lt;/span> &lt;span class="m">0&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="m">5&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n"> memory&lt;/span> &lt;span class="o">=&lt;/span> &lt;span class="s2">&amp;#34;1Gi&amp;#34;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="k">liveness_probe&lt;/span> {
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n"> transport&lt;/span> &lt;span class="o">=&lt;/span> &lt;span class="s2">&amp;#34;HTTP&amp;#34;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n"> port&lt;/span> &lt;span class="o">=&lt;/span> &lt;span class="m">8080&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n"> path&lt;/span> &lt;span class="o">=&lt;/span> &lt;span class="s2">&amp;#34;/health/live&amp;#34;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n"> initial_delay&lt;/span> &lt;span class="o">=&lt;/span> &lt;span class="m">10&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n"> interval_seconds&lt;/span> &lt;span class="o">=&lt;/span> &lt;span class="m">30&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n"> timeout&lt;/span> &lt;span class="o">=&lt;/span> &lt;span class="m">5&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n"> failure_count_threshold&lt;/span> &lt;span class="o">=&lt;/span> &lt;span class="m">3&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> }
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="k">readiness_probe&lt;/span> {
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n"> transport&lt;/span> &lt;span class="o">=&lt;/span> &lt;span class="s2">&amp;#34;HTTP&amp;#34;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n"> port&lt;/span> &lt;span class="o">=&lt;/span> &lt;span class="m">8080&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n"> path&lt;/span> &lt;span class="o">=&lt;/span> &lt;span class="s2">&amp;#34;/health/ready&amp;#34;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n"> initial_delay&lt;/span> &lt;span class="o">=&lt;/span> &lt;span class="m">5&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n"> interval_seconds&lt;/span> &lt;span class="o">=&lt;/span> &lt;span class="m">10&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n"> timeout&lt;/span> &lt;span class="o">=&lt;/span> &lt;span class="m">5&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n"> failure_count_threshold&lt;/span> &lt;span class="o">=&lt;/span> &lt;span class="m">3&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> }
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> }
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> }
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">}&lt;/span>&lt;/span>&lt;/code>&lt;/pre>&lt;/div>&lt;/div>&lt;div class="hextra-code-copy-btn-container hx-opacity-0 hx-transition group-hover/code:hx-opacity-100 hx-flex hx-gap-1 hx-absolute hx-m-[11px] hx-right-0 hx-top-0">
+&lt;button
+class="hextra-code-copy-btn hx-group/copybtn hx-transition-all active:hx-opacity-50 hx-bg-primary-700/5 hx-border hx-border-black/5 hx-text-gray-600 hover:hx-text-gray-900 hx-rounded-md hx-p-1.5 dark:hx-bg-primary-300/10 dark:hx-border-white/10 dark:hx-text-gray-400 dark:hover:hx-text-gray-50"
+title="Copy code"
+>
+&lt;div class="copy-icon group-[.copied]/copybtn:hx-hidden hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;div class="success-icon hx-hidden group-[.copied]/copybtn:hx-block hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;/button>
+&lt;/div>
+&lt;/div>
+&lt;p>These examples express a baseline, not a complete landing zone. The managed environment, network, private DNS, ACR role assignment, monitoring, gateway, policy assignments and downstream private endpoints still need to be designed around the workload.&lt;/p>
+&lt;hr>
+&lt;h1>A secure ASP.NET Core MCP request pipeline&lt;/h1>&lt;p>Order matters. A useful conceptual pipeline is:&lt;/p>
+&lt;pre class="mermaid hx-mt-6">
+flowchart LR
+E[&amp;#34;🌐 Edge&amp;#34;] --&amp;gt; O[&amp;#34;🧱 Origin, host and size&amp;#34;]
+O --&amp;gt; A[&amp;#34;🪪 Authentication&amp;#34;]
+A --&amp;gt; R[&amp;#34;🚦 Rate and concurrency&amp;#34;]
+R --&amp;gt; Z[&amp;#34;✅ Tool authorization&amp;#34;]
+Z --&amp;gt; V[&amp;#34;🔎 Schema and target validation&amp;#34;]
+V --&amp;gt; X[&amp;#34;⚙️ Constrained execution&amp;#34;]
+X --&amp;gt; M[&amp;#34;🧹 Minimized result&amp;#34;]
+M --&amp;gt; L[&amp;#34;📜 Audit&amp;#34;]
+classDef edge fill:#dbeafe,stroke:#2563eb,color:#172554;
+classDef guard fill:#dcfce7,stroke:#16a34a,color:#14532d;
+classDef work fill:#fef3c7,stroke:#d97706,color:#78350f;
+classDef evidence fill:#ede9fe,stroke:#7c3aed,color:#4c1d95;
+class E edge;
+class O,A,R,Z,V,M guard;
+class X work;
+class L evidence;
+&lt;/pre>&lt;p>In ASP.NET Core terms:&lt;/p>
+&lt;ol>
+&lt;li>reject invalid proxy, host, origin, protocol and body conditions;&lt;/li>
+&lt;li>authenticate;&lt;/li>
+&lt;li>apply authenticated-principal limits;&lt;/li>
+&lt;li>resolve the tool from a controlled registry;&lt;/li>
+&lt;li>authorize the tool and target;&lt;/li>
+&lt;li>validate normalized arguments;&lt;/li>
+&lt;li>execute using a constrained downstream identity;&lt;/li>
+&lt;li>minimize the result;&lt;/li>
+&lt;li>emit audit evidence; and&lt;/li>
+&lt;li>return a safe protocol error when any stage fails.&lt;/li>
+&lt;/ol>
+&lt;p>Exception details belong in protected diagnostics, not JSON-RPC error messages returned to the caller.&lt;/p>
+&lt;div class="hextra-code-block hx-relative hx-mt-6 first:hx-mt-0 hx-group/code">
+&lt;div>&lt;div class="highlight">&lt;pre tabindex="0" class="chroma">&lt;code class="language-csharp" data-lang="csharp">&lt;span class="line">&lt;span class="cl">&lt;span class="n">builder&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Services&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">AddProblemDetails&lt;/span>&lt;span class="p">();&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="n">builder&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Services&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">AddExceptionHandler&lt;/span>&lt;span class="p">&amp;lt;&lt;/span>&lt;span class="n">GlobalExceptionHandler&lt;/span>&lt;span class="p">&amp;gt;();&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="kd">public&lt;/span> &lt;span class="kd">sealed&lt;/span> &lt;span class="k">class&lt;/span> &lt;span class="nc">GlobalExceptionHandler&lt;/span>&lt;span class="p">(&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">ILogger&lt;/span>&lt;span class="p">&amp;lt;&lt;/span>&lt;span class="n">GlobalExceptionHandler&lt;/span>&lt;span class="p">&amp;gt;&lt;/span> &lt;span class="n">logger&lt;/span>&lt;span class="p">)&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">:&lt;/span> &lt;span class="n">Microsoft&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">AspNetCore&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Diagnostics&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">IExceptionHandler&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="p">{&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="kd">public&lt;/span> &lt;span class="kd">async&lt;/span> &lt;span class="n">ValueTask&lt;/span>&lt;span class="p">&amp;lt;&lt;/span>&lt;span class="kt">bool&lt;/span>&lt;span class="p">&amp;gt;&lt;/span> &lt;span class="n">TryHandleAsync&lt;/span>&lt;span class="p">(&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">HttpContext&lt;/span> &lt;span class="n">httpContext&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">Exception&lt;/span> &lt;span class="n">exception&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">CancellationToken&lt;/span> &lt;span class="n">cancellationToken&lt;/span>&lt;span class="p">)&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">{&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="kt">var&lt;/span> &lt;span class="n">traceId&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="n">System&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Diagnostics&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Activity&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Current&lt;/span>&lt;span class="p">?.&lt;/span>&lt;span class="n">TraceId&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">ToString&lt;/span>&lt;span class="p">()&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">??&lt;/span> &lt;span class="n">httpContext&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">TraceIdentifier&lt;/span>&lt;span class="p">;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">logger&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">LogError&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="n">exception&lt;/span>&lt;span class="p">,&lt;/span> &lt;span class="s">&amp;#34;Unhandled MCP failure. TraceId: {TraceId}&amp;#34;&lt;/span>&lt;span class="p">,&lt;/span> &lt;span class="n">traceId&lt;/span>&lt;span class="p">);&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">httpContext&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Response&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">StatusCode&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="n">StatusCodes&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Status500InternalServerError&lt;/span>&lt;span class="p">;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="k">await&lt;/span> &lt;span class="n">httpContext&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">Response&lt;/span>&lt;span class="p">.&lt;/span>&lt;span class="n">WriteAsJsonAsync&lt;/span>&lt;span class="p">(&lt;/span>&lt;span class="k">new&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">{&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">jsonrpc&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="s">&amp;#34;2.0&amp;#34;&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">id&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="p">(&lt;/span>&lt;span class="kt">object?&lt;/span>&lt;span class="p">)&lt;/span>&lt;span class="kc">null&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">error&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="k">new&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">{&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">code&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="p">-&lt;/span>&lt;span class="m">32603&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">message&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="s">&amp;#34;The server could not complete the request.&amp;#34;&lt;/span>&lt;span class="p">,&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="n">data&lt;/span> &lt;span class="p">=&lt;/span> &lt;span class="k">new&lt;/span> &lt;span class="p">{&lt;/span> &lt;span class="n">traceId&lt;/span> &lt;span class="p">}&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">}&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">},&lt;/span> &lt;span class="n">cancellationToken&lt;/span>&lt;span class="p">);&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="k">return&lt;/span> &lt;span class="kc">true&lt;/span>&lt;span class="p">;&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl"> &lt;span class="p">}&lt;/span>
+&lt;/span>&lt;/span>&lt;span class="line">&lt;span class="cl">&lt;span class="p">}&lt;/span>&lt;/span>&lt;/span>&lt;/code>&lt;/pre>&lt;/div>&lt;/div>&lt;div class="hextra-code-copy-btn-container hx-opacity-0 hx-transition group-hover/code:hx-opacity-100 hx-flex hx-gap-1 hx-absolute hx-m-[11px] hx-right-0 hx-top-0">
+&lt;button
+class="hextra-code-copy-btn hx-group/copybtn hx-transition-all active:hx-opacity-50 hx-bg-primary-700/5 hx-border hx-border-black/5 hx-text-gray-600 hover:hx-text-gray-900 hx-rounded-md hx-p-1.5 dark:hx-bg-primary-300/10 dark:hx-border-white/10 dark:hx-text-gray-400 dark:hover:hx-text-gray-50"
+title="Copy code"
+>
+&lt;div class="copy-icon group-[.copied]/copybtn:hx-hidden hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;div class="success-icon hx-hidden group-[.copied]/copybtn:hx-block hx-pointer-events-none hx-h-4 hx-w-4">&lt;/div>
+&lt;/button>
+&lt;/div>
+&lt;/div>
+&lt;p>The trace identifier helps support teams correlate the failure without gifting the caller a stack trace, filesystem path or dependency detail.&lt;/p>
+&lt;hr>
+&lt;h1>Controls that must sit outside the server&lt;/h1>&lt;p>Some risks cannot be solved inside one C# process.&lt;/p>
+&lt;h2>MCP inventory and ownership&lt;span class="hx-absolute -hx-mt-20" id="mcp-inventory-and-ownership">&lt;/span>
+&lt;a href="#mcp-inventory-and-ownership" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h2>&lt;p>Every production MCP server should have:&lt;/p>
+&lt;ul>
+&lt;li>a named business owner;&lt;/li>
+&lt;li>a named technical owner;&lt;/li>
+&lt;li>a data classification;&lt;/li>
+&lt;li>an inventory entry;&lt;/li>
+&lt;li>a list of tools and effects;&lt;/li>
+&lt;li>approved clients;&lt;/li>
+&lt;li>authorized identity providers;&lt;/li>
+&lt;li>a support and incident route;&lt;/li>
+&lt;li>a deployment environment;&lt;/li>
+&lt;li>a source repository and build provenance;&lt;/li>
+&lt;li>a review date; and&lt;/li>
+&lt;li>a retirement process.&lt;/li>
+&lt;/ul>
+&lt;p>This addresses shadow MCP servers and improper API inventory. Discovery without governance simply makes ungoverned capability easier to find.&lt;/p>
+&lt;h2>Central policy and gateway enforcement&lt;span class="hx-absolute -hx-mt-20" id="central-policy-and-gateway-enforcement">&lt;/span>
+&lt;a href="#central-policy-and-gateway-enforcement" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h2>&lt;p>A gateway can enforce:&lt;/p>
+&lt;ul>
+&lt;li>network entry;&lt;/li>
+&lt;li>TLS policy;&lt;/li>
+&lt;li>host and origin restrictions;&lt;/li>
+&lt;li>token validation;&lt;/li>
+&lt;li>coarse scopes;&lt;/li>
+&lt;li>payload limits;&lt;/li>
+&lt;li>global quotas;&lt;/li>
+&lt;li>protocol-version policy;&lt;/li>
+&lt;li>logging and anomaly detection; and&lt;/li>
+&lt;li>emergency disablement.&lt;/li>
+&lt;/ul>
+&lt;p>The application must still enforce tool- and object-level authorization. A gateway sees an HTTP request; the server understands whether &lt;code>close_incident&lt;/code> is allowed for incident &lt;code>INC-1042&lt;/code>.&lt;/p>
+&lt;h2>Human approval for material effects&lt;span class="hx-absolute -hx-mt-20" id="human-approval-for-material-effects">&lt;/span>
+&lt;a href="#human-approval-for-material-effects" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h2>&lt;p>Require approval for operations with:&lt;/p>
+&lt;ul>
+&lt;li>irreversible effects;&lt;/li>
+&lt;li>production changes;&lt;/li>
+&lt;li>privileged identity changes;&lt;/li>
+&lt;li>financial consequence;&lt;/li>
+&lt;li>large data disclosure;&lt;/li>
+&lt;li>external communication;&lt;/li>
+&lt;li>legal or regulatory impact; or&lt;/li>
+&lt;li>unusually broad scope.&lt;/li>
+&lt;/ul>
+&lt;p>Approval is not a universal cure. If every low-risk action requires a human, people become a rubber stamp. Use policy to separate read-only, reversible and low-impact actions from material actions.&lt;/p>
+&lt;h2>Incident response and kill switches&lt;span class="hx-absolute -hx-mt-20" id="incident-response-and-kill-switches">&lt;/span>
+&lt;a href="#incident-response-and-kill-switches" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h2>&lt;p>Prepare to:&lt;/p>
+&lt;ul>
+&lt;li>disable one tool without taking down the server;&lt;/li>
+&lt;li>revoke one client;&lt;/li>
+&lt;li>revoke a token family or workload identity;&lt;/li>
+&lt;li>block one tenant;&lt;/li>
+&lt;li>freeze write operations while preserving reads;&lt;/li>
+&lt;li>roll back tool metadata;&lt;/li>
+&lt;li>rotate downstream credentials;&lt;/li>
+&lt;li>identify affected actions from audit; and&lt;/li>
+&lt;li>redeploy a known-good signed artifact.&lt;/li>
+&lt;/ul>
+&lt;p>A kill switch that has never been exercised is closer to folklore than a control.&lt;/p>
+&lt;hr>
+&lt;h1>The minimum CI/CD security gate&lt;/h1>&lt;p>A production MCP server should not be released because it compiles and its happy-path tool call works.&lt;/p>
+&lt;p>The minimum pipeline should include:&lt;/p>
+&lt;ol>
+&lt;li>
+&lt;p>&lt;strong>Formatting and deterministic restore&lt;/strong>&lt;/p>
+&lt;ul>
+&lt;li>locked dependency restore;&lt;/li>
+&lt;li>approved NuGet sources;&lt;/li>
+&lt;li>failure on lock-file drift.&lt;/li>
+&lt;/ul>
+&lt;/li>
+&lt;li>
+&lt;p>&lt;strong>Build and test&lt;/strong>&lt;/p>
+&lt;ul>
+&lt;li>warnings treated intentionally;&lt;/li>
+&lt;li>unit tests for validators and authorization handlers;&lt;/li>
+&lt;li>integration tests for the MCP transport;&lt;/li>
+&lt;li>negative tests for every privileged tool.&lt;/li>
+&lt;/ul>
+&lt;/li>
+&lt;li>
+&lt;p>&lt;strong>Security analysis&lt;/strong>&lt;/p>
+&lt;ul>
+&lt;li>secret scanning;&lt;/li>
+&lt;li>C# static analysis;&lt;/li>
+&lt;li>dependency and transitive vulnerability audit;&lt;/li>
+&lt;li>container and IaC scanning;&lt;/li>
+&lt;li>SBOM generation.&lt;/li>
+&lt;/ul>
+&lt;/li>
+&lt;li>
+&lt;p>&lt;strong>MCP abuse tests&lt;/strong>&lt;/p>
+&lt;ul>
+&lt;li>invalid audience and issuer;&lt;/li>
+&lt;li>missing and excessive scopes;&lt;/li>
+&lt;li>cross-tenant object access;&lt;/li>
+&lt;li>malicious origin and host;&lt;/li>
+&lt;li>oversized payloads and long streams;&lt;/li>
+&lt;li>command, path and URI injection;&lt;/li>
+&lt;li>poisoned text in tool input and downstream results;&lt;/li>
+&lt;li>replay and duplicate side effects;&lt;/li>
+&lt;li>session crossover;&lt;/li>
+&lt;li>secret leakage in logs and responses.&lt;/li>
+&lt;/ul>
+&lt;/li>
+&lt;li>
+&lt;p>&lt;strong>Artifact assurance&lt;/strong>&lt;/p>
+&lt;ul>
+&lt;li>signed provenance;&lt;/li>
+&lt;li>immutable image digest;&lt;/li>
+&lt;li>deploy exactly the tested artifact;&lt;/li>
+&lt;li>environment-specific policy without rebuilding binaries.&lt;/li>
+&lt;/ul>
+&lt;/li>
+&lt;li>
+&lt;p>&lt;strong>Deployment verification&lt;/strong>&lt;/p>
+&lt;ul>
+&lt;li>authentication is mandatory;&lt;/li>
+&lt;li>public exposure matches the design;&lt;/li>
+&lt;li>managed identity has only intended roles;&lt;/li>
+&lt;li>telemetry arrives;&lt;/li>
+&lt;li>kill switches work;&lt;/li>
+&lt;li>canary and rollback paths are tested.&lt;/li>
+&lt;/ul>
+&lt;/li>
+&lt;/ol>
+&lt;p>The strongest security test is often a negative one: prove that the server refuses a plausible request that the model confidently asks it to perform.&lt;/p>
+&lt;hr>
+&lt;h1>What is genuinely mandatory?&lt;/h1>&lt;p>“Minimum” becomes meaningless if every good practice is labelled mandatory. The following is the hard floor.&lt;/p>
+&lt;table>
+&lt;thead>
+&lt;tr>
+&lt;th>Priority&lt;/th>
+&lt;th>Control&lt;/th>
+&lt;th>Production acceptance condition&lt;/th>
+&lt;/tr>
+&lt;/thead>
+&lt;tbody>
+&lt;tr>
+&lt;td>&lt;strong>Must&lt;/strong>&lt;/td>
+&lt;td>Threat model and inventory&lt;/td>
+&lt;td>Tools, data, identities, trust boundaries and effects are documented with an owner.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>&lt;strong>Must&lt;/strong>&lt;/td>
+&lt;td>Authentication&lt;/td>
+&lt;td>No anonymous remote MCP access; issuer, audience, signature and lifetime validated.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>&lt;strong>Must&lt;/strong>&lt;/td>
+&lt;td>Authorization&lt;/td>
+&lt;td>Deny by default; tool-, operation-, tenant- and object-level checks enforced in deterministic code.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>&lt;strong>Must&lt;/strong>&lt;/td>
+&lt;td>Token separation&lt;/td>
+&lt;td>No token passthrough; downstream tokens are separately acquired and audience-bound.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>&lt;strong>Must&lt;/strong>&lt;/td>
+&lt;td>Transport security&lt;/td>
+&lt;td>HTTPS, origin validation, controlled host/proxy handling and supported protocol versions.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>&lt;strong>Must&lt;/strong>&lt;/td>
+&lt;td>Input and target validation&lt;/td>
+&lt;td>Strict schemas, allow-lists, bounds and canonicalization on the server.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>&lt;strong>Must&lt;/strong>&lt;/td>
+&lt;td>Injection containment&lt;/td>
+&lt;td>No model-controlled policy and no unsafe shell, path, query or URI construction.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>&lt;strong>Must&lt;/strong>&lt;/td>
+&lt;td>Session and tenant isolation&lt;/td>
+&lt;td>State and context cannot cross authenticated security partitions.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>&lt;strong>Must&lt;/strong>&lt;/td>
+&lt;td>Resource limits&lt;/td>
+&lt;td>Payload, rate, concurrency, duration, output and downstream work are bounded.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>&lt;strong>Must&lt;/strong>&lt;/td>
+&lt;td>Audit and safe diagnostics&lt;/td>
+&lt;td>Security-relevant actions are correlated and reviewable; tokens and sensitive content are redacted.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>&lt;strong>Must&lt;/strong>&lt;/td>
+&lt;td>Supply-chain assurance&lt;/td>
+&lt;td>Dependencies, tool metadata and images are versioned, scanned and reproducibly built.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>&lt;strong>Must&lt;/strong>&lt;/td>
+&lt;td>Hardened identity and deployment&lt;/td>
+&lt;td>Least-privilege runtime identity, no embedded secrets and exposure restricted to the required network path.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>&lt;strong>Must for material actions&lt;/strong>&lt;/td>
+&lt;td>Approval and idempotency&lt;/td>
+&lt;td>Exact effect is approved where required; duplicate execution cannot repeat the side effect.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>&lt;strong>Must&lt;/strong>&lt;/td>
+&lt;td>Incident controls&lt;/td>
+&lt;td>A tool, client or server can be disabled and credentials revoked without improvisation.&lt;/td>
+&lt;/tr>
+&lt;/tbody>
+&lt;/table>
+&lt;p>If any &lt;strong>Must&lt;/strong> item is absent, the system is not ready to act on production resources. It may still be a useful local experiment, but labels do not change risk.&lt;/p>
+&lt;hr>
+&lt;h1>A concise review checklist&lt;/h1>&lt;h2>Identity and authorization&lt;span class="hx-absolute -hx-mt-20" id="identity-and-authorization">&lt;/span>
+&lt;a href="#identity-and-authorization" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h2>&lt;ul>
+&lt;li>&lt;input disabled="" type="checkbox"> Every remote MCP request is authenticated.&lt;/li>
+&lt;li>&lt;input disabled="" type="checkbox"> Tokens are issued for this MCP server and the audience is validated.&lt;/li>
+&lt;li>&lt;input disabled="" type="checkbox"> Issuer, signature, lifetime and required client claims are validated.&lt;/li>
+&lt;li>&lt;input disabled="" type="checkbox"> Tool discovery and execution are authorized separately where necessary.&lt;/li>
+&lt;li>&lt;input disabled="" type="checkbox"> Object, property, tenant and environment access are checked.&lt;/li>
+&lt;li>&lt;input disabled="" type="checkbox"> Downstream credentials have narrower, separate audiences and scopes.&lt;/li>
+&lt;li>&lt;input disabled="" type="checkbox"> The server never passes the incoming bearer token through.&lt;/li>
+&lt;/ul>
+&lt;h2>Protocol and input&lt;span class="hx-absolute -hx-mt-20" id="protocol-and-input">&lt;/span>
+&lt;a href="#protocol-and-input" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h2>&lt;ul>
+&lt;li>&lt;input disabled="" type="checkbox"> HTTPS is mandatory outside isolated local development.&lt;/li>
+&lt;li>&lt;input disabled="" type="checkbox"> &lt;code>Origin&lt;/code> and trusted host values are validated.&lt;/li>
+&lt;li>&lt;input disabled="" type="checkbox"> Supported MCP protocol versions are explicit.&lt;/li>
+&lt;li>&lt;input disabled="" type="checkbox"> Request types, methods, content types and sizes are bounded.&lt;/li>
+&lt;li>&lt;input disabled="" type="checkbox"> Every tool argument is validated server-side.&lt;/li>
+&lt;li>&lt;input disabled="" type="checkbox"> Paths, URIs, queries and process arguments are constrained.&lt;/li>
+&lt;li>&lt;input disabled="" type="checkbox"> Errors reveal no stack trace, secret or internal topology.&lt;/li>
+&lt;/ul>
+&lt;h2>Agentic behaviour&lt;span class="hx-absolute -hx-mt-20" id="agentic-behaviour">&lt;/span>
+&lt;a href="#agentic-behaviour" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h2>&lt;ul>
+&lt;li>&lt;input disabled="" type="checkbox"> Prompts, resources and tool results are treated as untrusted data.&lt;/li>
+&lt;li>&lt;input disabled="" type="checkbox"> Tool descriptions and schemas are controlled, reviewed and versioned.&lt;/li>
+&lt;li>&lt;input disabled="" type="checkbox"> The model cannot grant itself authority or bypass policy.&lt;/li>
+&lt;li>&lt;input disabled="" type="checkbox"> Material actions present their exact effect for approval.&lt;/li>
+&lt;li>&lt;input disabled="" type="checkbox"> Side-effecting tools support idempotency.&lt;/li>
+&lt;li>&lt;input disabled="" type="checkbox"> Chained operations have total-work and business-impact limits.&lt;/li>
+&lt;/ul>
+&lt;h2>Data and sessions&lt;span class="hx-absolute -hx-mt-20" id="data-and-sessions">&lt;/span>
+&lt;a href="#data-and-sessions" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h2>&lt;ul>
+&lt;li>&lt;input disabled="" type="checkbox"> Tenant and subject state are cryptographically and logically isolated.&lt;/li>
+&lt;li>&lt;input disabled="" type="checkbox"> Session identifiers do not act as credentials.&lt;/li>
+&lt;li>&lt;input disabled="" type="checkbox"> Caches include the full security partition in their keys.&lt;/li>
+&lt;li>&lt;input disabled="" type="checkbox"> Tool results contain only fields needed for the task.&lt;/li>
+&lt;li>&lt;input disabled="" type="checkbox"> Secrets and tokens never enter model context.&lt;/li>
+&lt;li>&lt;input disabled="" type="checkbox"> Sensitive input and output retention is purposeful and time-bounded.&lt;/li>
+&lt;/ul>
+&lt;h2>Operations&lt;span class="hx-absolute -hx-mt-20" id="operations">&lt;/span>
+&lt;a href="#operations" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h2>&lt;ul>
+&lt;li>&lt;input disabled="" type="checkbox"> Rate, concurrency, duration, output and cost limits are enforced.&lt;/li>
+&lt;li>&lt;input disabled="" type="checkbox"> Audit identifies subject, client, tool, target, policy decision and outcome.&lt;/li>
+&lt;li>&lt;input disabled="" type="checkbox"> Audit and diagnostic data redact credentials and sensitive content.&lt;/li>
+&lt;li>&lt;input disabled="" type="checkbox"> Alerts detect suspicious denials, sequences, metadata changes and high-impact actions.&lt;/li>
+&lt;li>&lt;input disabled="" type="checkbox"> Dependencies, containers and IaC are scanned.&lt;/li>
+&lt;li>&lt;input disabled="" type="checkbox"> An SBOM and release provenance are produced.&lt;/li>
+&lt;li>&lt;input disabled="" type="checkbox"> Images are deployed by immutable digest.&lt;/li>
+&lt;li>&lt;input disabled="" type="checkbox"> Tools, clients and credentials have tested kill switches.&lt;/li>
+&lt;/ul>
+&lt;hr>
+&lt;h1>The deeper lesson&lt;/h1>&lt;p>MCP is often described as a universal connector for AI. That description is true, but incomplete.&lt;/p>
+&lt;p>It is also an authority-transfer mechanism.&lt;/p>
+&lt;p>The moment a model can invoke a tool, context can become action. A sentence can become a database query. A document can influence a deployment. A poisoned issue description can steer an agent toward a different tool. A broad token can turn a reasoning error into an enterprise incident.&lt;/p>
+&lt;p>The instinctive response is to improve the prompt, choose a stronger model or add another instruction telling the agent to be careful. Those measures may improve behaviour, but they do not create a security boundary.&lt;/p>
+&lt;p>Security begins when the organization accepts that the reasoning layer will sometimes be wrong.&lt;/p>
+&lt;p>Then the design changes:&lt;/p>
+&lt;ul>
+&lt;li>identity is explicit;&lt;/li>
+&lt;li>authority is narrow;&lt;/li>
+&lt;li>tools are treated as privileged interfaces;&lt;/li>
+&lt;li>context is treated as untrusted;&lt;/li>
+&lt;li>effects are bounded;&lt;/li>
+&lt;li>important actions require evidence and approval;&lt;/li>
+&lt;li>every decision can be reconstructed; and&lt;/li>
+&lt;li>compromised reasoning does not imply compromised infrastructure.&lt;/li>
+&lt;/ul>
+&lt;p>That is the real minimum.&lt;/p>
+&lt;p>Not a checklist that makes an MCP server appear secure, but an architecture that remains defensible on the day the model does exactly the wrong thing with complete confidence.&lt;/p>
+&lt;blockquote>
+&lt;p>&lt;strong>The future autonomous enterprise will not be built by giving AI unlimited access and hoping intelligence produces restraint. It will be built by combining intelligence with boundaries—so that autonomy can expand only as fast as assurance.&lt;/strong>&lt;/p>
+&lt;/blockquote>
+&lt;hr>
+&lt;h2>References&lt;span class="hx-absolute -hx-mt-20" id="references">&lt;/span>
+&lt;a href="#references" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h2>&lt;ul>
+&lt;li>&lt;a href="https://modelcontextprotocol.io/specification/2025-11-25" target="_blank" rel="noopener">Model Context Protocol Specification — 2025-11-25&lt;/a>&lt;/li>
+&lt;li>&lt;a href="https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization" target="_blank" rel="noopener">MCP Authorization Specification — 2025-11-25&lt;/a>&lt;/li>
+&lt;li>&lt;a href="https://modelcontextprotocol.io/docs/tutorials/security/security_best_practices" target="_blank" rel="noopener">MCP Security Best Practices&lt;/a>&lt;/li>
+&lt;li>&lt;a href="https://modelcontextprotocol.io/specification/2025-11-25/basic/transports" target="_blank" rel="noopener">MCP Streamable HTTP Transport — stable 2025-11-25&lt;/a>&lt;/li>
+&lt;li>&lt;a href="https://github.com/modelcontextprotocol/csharp-sdk" target="_blank" rel="noopener">Official MCP C# SDK&lt;/a>&lt;/li>
+&lt;li>&lt;a href="https://owasp.org/www-project-mcp-top-10/" target="_blank" rel="noopener">OWASP MCP Top 10&lt;/a>&lt;/li>
+&lt;li>&lt;a href="https://genai.owasp.org/resource/a-practical-guide-for-secure-mcp-server-development/" target="_blank" rel="noopener">OWASP Practical Guide for Secure MCP Server Development&lt;/a>&lt;/li>
+&lt;li>&lt;a href="https://genai.owasp.org/resource/cheatsheet-a-practical-guide-for-securely-using-third-party-mcp-servers-1-0/" target="_blank" rel="noopener">OWASP Practical Guide for Securely Using Third-Party MCP Servers&lt;/a>&lt;/li>
+&lt;li>&lt;a href="https://owasp.org/API-Security/editions/2023/en/0x11-t10/" target="_blank" rel="noopener">OWASP API Security Top 10:2023&lt;/a>&lt;/li>
+&lt;li>&lt;a href="https://owasp.org/Top10/2025/" target="_blank" rel="noopener">OWASP Top 10:2025&lt;/a>&lt;/li>
+&lt;li>&lt;a href="https://learn.microsoft.com/en-us/aspnet/core/security/authorization/policies?view=aspnetcore-10.0" target="_blank" rel="noopener">ASP.NET Core Policy-Based Authorization&lt;/a>&lt;/li>
+&lt;li>&lt;a href="https://learn.microsoft.com/en-us/aspnet/core/performance/rate-limit?view=aspnetcore-10.0" target="_blank" rel="noopener">ASP.NET Core Rate Limiting&lt;/a>&lt;/li>
+&lt;li>&lt;a href="https://learn.microsoft.com/en-us/aspnet/core/security/data-protection/introduction?view=aspnetcore-10.0" target="_blank" rel="noopener">ASP.NET Core Data Protection&lt;/a>&lt;/li>
+&lt;li>&lt;a href="https://learn.microsoft.com/en-us/nuget/concepts/auditing-packages" target="_blank" rel="noopener">NuGet Package Auditing&lt;/a>&lt;/li>
+&lt;li>&lt;a href="https://learn.microsoft.com/en-us/azure/container-apps/networking" target="_blank" rel="noopener">Azure Container Apps Networking&lt;/a>&lt;/li>
+&lt;li>&lt;a href="https://learn.microsoft.com/en-us/azure/container-apps/containers" target="_blank" rel="noopener">Azure Container Apps Containers and Managed Identity for ACR&lt;/a>&lt;/li>
+&lt;li>&lt;a href="https://github.com/microsoft/mcp-azure-security-guide" target="_blank" rel="noopener">Microsoft Azure Security Implementation Guide for the OWASP MCP Top 10&lt;/a>&lt;/li>
+&lt;li>&lt;a href="https://github.com/microsoft/agent-governance-toolkit" target="_blank" rel="noopener">Microsoft Agent Governance Toolkit&lt;/a>&lt;/li>
+&lt;li>&lt;a href="https://devblogs.microsoft.com/dotnet/governing-mcp-tool-calls-in-dotnet-with-the-agent-governance-toolkit/" target="_blank" rel="noopener">Governing MCP Tool Calls in .NET with the Agent Governance Toolkit&lt;/a>&lt;/li>
+&lt;li>&lt;a href="https://microsoft.github.io/agent-governance-toolkit/tutorials/42-csharp-mcp-extension/" target="_blank" rel="noopener">Agent Governance Toolkit — C# MCP Extension&lt;/a>&lt;/li>
+&lt;li>&lt;a href="https://learn.microsoft.com/en-us/azure/ai-services/language-service/personally-identifiable-information/overview" target="_blank" rel="noopener">Azure Language PII Detection&lt;/a>&lt;/li>
+&lt;li>&lt;a href="https://learn.microsoft.com/en-us/azure/ai-services/content-safety/concepts/jailbreak-detection" target="_blank" rel="noopener">Azure AI Content Safety Prompt Shields&lt;/a>&lt;/li>
+&lt;/ul></description></item><item><title>MCP Explorer: Install, Explore, and Test MCP Servers with Confidence</title><link>https://blog-dev.garrardkitchen.com/ai/mcp-explorer-x-install-use-test/</link><pubDate>Thu, 23 Jul 2026 00:00:00 +0000</pubDate><guid>https://blog-dev.garrardkitchen.com/ai/mcp-explorer-x-install-use-test/</guid><description>
 &lt;h2>What you will learn today&lt;span class="hx-absolute -hx-mt-20" id="what-you-will-learn-today">&lt;/span>
 &lt;a href="#what-you-will-learn-today" class="subheading-anchor" aria-label="Permalink for this section">&lt;/a>&lt;/h2>&lt;p>Today you will learn how to:&lt;/p>
 &lt;ul>
